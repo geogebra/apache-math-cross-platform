@@ -3,10 +3,13 @@ plugins {
     id 'maven-publish'
 }
 
-version = '3.6.2'
+version = '3.6.3'
 
 java {
     withSourcesJar()
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
 }
 
 publishing {

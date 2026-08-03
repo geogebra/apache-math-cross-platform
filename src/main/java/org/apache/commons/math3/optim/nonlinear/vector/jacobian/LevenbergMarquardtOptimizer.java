@@ -32,7 +32,7 @@ import org.apache.commons.math3.util.Precision;
  * algorithm.
  * <br/>
  * Constraints are not supported: the call to
- * {@link #optimize(OptimizationData[]) optimize} will throw
+ * {@link #optimize() optimize} will throw
  * {@link MathUnsupportedOperationException} if bounds are passed to it.
  *
  * <p>This implementation <em>should</em> work even for over-determined systems
@@ -407,7 +407,6 @@ public class LevenbergMarquardtOptimizer
                 weightedResidual = oldRes;
                 oldRes    = tmpVec;
                 tmpVec    = currentObjective;
-                currentObjective = oldObj;
                 oldObj    = tmpVec;
 
                 // determine the Levenberg-Marquardt parameter
@@ -950,7 +949,7 @@ public class LevenbergMarquardtOptimizer
 
     /**
      * @throws MathUnsupportedOperationException if bounds were passed to the
-     * {@link #optimize(OptimizationData[]) optimize} method.
+     * {@link #optimize() optimize} method.
      */
     private void checkParameters() {
         if (getLowerBound() != null ||

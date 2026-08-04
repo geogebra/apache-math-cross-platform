@@ -308,7 +308,6 @@ public class LevenbergMarquardtOptimizer
         double[] diag    = new double[nC];
         double[] oldX    = new double[nC];
         double[] oldRes  = new double[nR];
-        double[] oldObj  = new double[nR];
         double[] qtf     = new double[nR];
         double[] work1   = new double[nC];
         double[] work2   = new double[nC];
@@ -407,7 +406,7 @@ public class LevenbergMarquardtOptimizer
                 weightedResidual = oldRes;
                 oldRes    = tmpVec;
                 tmpVec    = currentObjective;
-                oldObj    = tmpVec;
+                double[] oldObj = tmpVec;
 
                 // determine the Levenberg-Marquardt parameter
                 determineLMParameter(qtf, delta, diag, work1, work2, work3);
@@ -503,9 +502,7 @@ public class LevenbergMarquardtOptimizer
                     tmpVec    = weightedResidual;
                     weightedResidual = oldRes;
                     oldRes    = tmpVec;
-                    tmpVec    = currentObjective;
                     currentObjective = oldObj;
-                    oldObj    = tmpVec;
                     // Reset "current" to previous values.
                     current = new PointVectorValuePair(currentPoint, currentObjective);
                 }

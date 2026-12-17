@@ -107,6 +107,27 @@ public class GammaTest {
         Assert.assertEquals(-100.56088545786867450, Gamma.digamma(0.01), eps);
         Assert.assertEquals(-4.0390398965921882955, Gamma.digamma(-0.8), eps);
         Assert.assertEquals(4.2003210041401844726, Gamma.digamma(-6.3), eps);
+        Assert.assertEquals(-3.110625123035E-5, Gamma.digamma(1.4616), eps);
+    }
+
+    /**
+     * MATH-1318: digamma used one recursive call per unit of |x| for negative x,
+     * which was slow and overflowed the stack for large negative arguments.
+     */
+    @Test
+    public void testDigammaLargeNegativeArgs() {
+        // reference values computed with mpmath.digamma (40 digits) at the exact double arguments
+        Assert.assertEquals(2.3346021567199008768, Gamma.digamma(-100.7), 1e-8);
+        Assert.assertEquals(9.1910556692556580917, Gamma.digamma(-1000.3), 1e-8);
+        Assert.assertEquals(7.4549659001166125085, Gamma.digamma(-12345.678), 1e-8);
+        Assert.assertEquals(13.795434133400706724, Gamma.digamma(-100000.3), 1e-8);
+        Assert.assertEquals(13.815510557964315771, Gamma.digamma(-999999.5), 1e-8);
+        // pi * x loses absolute accuracy for very large |x|
+        Assert.assertEquals(19.259688379548110631, Gamma.digamma(-10000000.25), 1e-7);
+        // poles at the non-positive integers
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, Gamma.digamma(0.0), 0);
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, Gamma.digamma(-1.0), 0);
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, Gamma.digamma(-1e6), 0);
     }
 
     @Test

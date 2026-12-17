@@ -19,6 +19,7 @@ package org.apache.commons.math3.random;
 import org.apache.commons.math3.exception.DimensionMismatchException;
 import org.apache.commons.math3.exception.NotPositiveException;
 import org.apache.commons.math3.exception.NullArgumentException;
+import org.apache.commons.math3.exception.NumberIsTooSmallException;
 import org.apache.commons.math3.exception.OutOfRangeException;
 import org.apache.commons.math3.util.Cloner;
 import org.apache.commons.math3.util.MathUtils;
@@ -95,20 +96,23 @@ public class HaltonSequenceGenerator implements RandomVectorGenerator {
      * The length of the bases array defines the space dimension and is required to be &gt; 0.
      *
      * @param dimension the space dimension
-     * @param bases the base number for each dimension, entries should be (pairwise) prime, may not be null
+     * @param bases the base number for each dimension, entries should be (pairwise) prime and at least 2,
+     *   may not be null
      * @param weights the weights used during scrambling, may be null in which case no scrambling will be performed
      * @throws NullArgumentException if base is null
      * @throws OutOfRangeException if the space dimension is outside the range [1, len], where
      *   len refers to the length of the bases array
      * @throws DimensionMismatchException if weights is non-null and the length of the input arrays differ
+     * @throws NumberIsTooSmallException if any of the bases is smaller than 2
      */
     public HaltonSequenceGenerator(final int dimension, final int[] bases, final int[] weights)
-            throws NullArgumentException, OutOfRangeException, DimensionMismatchException {
+            throws NullArgumentException, OutOfRangeException, DimensionMismatchException,
+            NumberIsTooSmallException {
 
         MathUtils.checkNotNull(bases);
 
         if (dimension < 1 || dimension > bases.length) {
-            throw new OutOfRangeException(dimension, 1, PRIMES.length);
+            throw new OutOfRangeException(dimension, 1, bases.length);
         }
 
         if (weights != null && weights.length != bases.length) {
@@ -119,6 +123,12 @@ public class HaltonSequenceGenerator implements RandomVectorGenerator {
 		this.base = Cloner.clone(bases);
 		this.weight = weights == null ? null : Cloner.clone(weights);
         count = 0;
+
+        for (final int b : base) {
+            if (b < 2) {
+                throw new NumberIsTooSmallException(b, 2, true);
+            }
+        }
     }
 
     /** {@inheritDoc} */

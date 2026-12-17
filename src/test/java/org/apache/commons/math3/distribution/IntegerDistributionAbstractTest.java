@@ -254,6 +254,118 @@ public abstract class IntegerDistributionAbstractTest {
                 upper, distribution.inverseCumulativeProbability(1.0));
     }
 
+    @Test
+    public void testSurvivalProbabilityConsistency() {
+        verifySurvivalProbabilityConsistency(distribution, SURVIVAL_CONSISTENCY_TOLERANCE);
+    }
+
+    @Test
+    public void testInverseSurvivalProbabilityConsistency() {
+        verifyInverseSurvivalProbabilityConsistency(distribution);
+    }
+
+    @Test
+    public void testSurvivalConsistencyAtSupportBounds() {
+        final int lower = distribution.getSupportLowerBound();
+        Assert.assertEquals("Survival probability must be 1 below support lower bound.",
+                1.0, distribution.survivalProbability(lower - 1), 0.0);
+        Assert.assertEquals("Inverse survival probability of 1 must be equal to support lower bound.",
+                lower, distribution.inverseSurvivalProbability(1.0));
+
+        final int upper = distribution.getSupportUpperBound();
+        if (upper != Integer.MAX_VALUE) {
+            Assert.assertEquals("Survival probability of support upper bound must be 0.",
+                    0.0, distribution.survivalProbability(upper), 0.0);
+        }
+        Assert.assertEquals("Inverse survival probability of 0 must be equal to support upper bound.",
+                upper, distribution.inverseSurvivalProbability(0.0));
+    }
+
+    @Test
+    public void testInverseSurvivalProbabilityIllegalArguments() {
+        try {
+            distribution.inverseSurvivalProbability(-1);
+            Assert.fail("Expecting MathIllegalArgumentException for p = -1");
+        } catch (MathIllegalArgumentException ex) {
+            // expected
+        }
+        try {
+            distribution.inverseSurvivalProbability(2);
+            Assert.fail("Expecting MathIllegalArgumentException for p = 2");
+        } catch (MathIllegalArgumentException ex) {
+            // expected
+        }
+    }
+
+    /** Tolerance of {@code |sf(x) + cdf(x) - 1|} in the generic consistency check. */
+    static final double SURVIVAL_CONSISTENCY_TOLERANCE = 1e-11;
+
+    /**
+     * Checks on a grid covering the support (up to the {@code 1 - 1e-9}
+     * quantile for unbounded support, at most about 2000 points) that
+     * {@code sf(x) + cdf(x) = 1} within {@code tolerance}, that
+     * {@code 0 <= sf(x) <= 1} and that {@code sf} is non-increasing.
+     *
+     * @param dist distribution to check
+     * @param tolerance absolute tolerance of {@code sf(x) + cdf(x) - 1}
+     */
+    static void verifySurvivalProbabilityConsistency(IntegerDistribution dist, double tolerance) {
+        final int lower = dist.getSupportLowerBound();
+        final int upper = dist.getSupportUpperBound();
+        final long from = (long) lower - 2;
+        final long to = Math.min((long) upper, (long) dist.inverseCumulativeProbability(1 - 1e-9)) + 2;
+        final long step = Math.max(1, (to - from) / 2000);
+        double previous = 1.0;
+        for (long y = Math.max(from, Integer.MIN_VALUE); y <= Math.min(to, Integer.MAX_VALUE); y += step) {
+            final int x = (int) y;
+            final double sf = dist.survivalProbability(x);
+            final double cdf = dist.cumulativeProbability(x);
+            Assert.assertTrue("sf(" + x + ") = " + sf + " not in [0, 1]", sf >= 0 && sf <= 1);
+            Assert.assertEquals("sf(" + x + ") + cdf(" + x + ") != 1", 1.0, sf + cdf, tolerance);
+            Assert.assertTrue("sf is increasing at " + x + ": " + previous + " < " + sf, sf <= previous);
+            previous = sf;
+        }
+    }
+
+    /**
+     * Checks that {@code x = inverseSurvivalProbability(p)} satisfies the
+     * definition {@code x = inf{x in Z | P(X > x) <= p}} for a grid of
+     * {@code p} values, i.e. {@code sf(x) <= p} and {@code sf(x - 1) > p}
+     * within the support, the conventions for {@code p = 0} (upper bound) and
+     * {@code p = 1} (lower bound), and that the result differs by at most 1
+     * from {@code inverseCumulativeProbability(1 - p)} in the body.
+     *
+     * @param dist distribution to check
+     */
+    static void verifyInverseSurvivalProbabilityConsistency(IntegerDistribution dist) {
+        final int lower = dist.getSupportLowerBound();
+        final int upper = dist.getSupportUpperBound();
+        final double[] ps = {0, 1e-300, 1e-100, 1e-20, 1e-10, 1e-5, 1e-3, 0.01, 0.1, 0.25, 0.5,
+                             0.75, 0.9, 0.99, 0.999, 1 - 1e-10, 1};
+        for (double p : ps) {
+            final int x = dist.inverseSurvivalProbability(p);
+            Assert.assertTrue("isf(" + p + ") = " + x + " outside support", x >= lower && x <= upper);
+            if (p == 0) {
+                Assert.assertEquals("isf(0) must be the support upper bound", upper, x);
+            } else if (p == 1) {
+                Assert.assertEquals("isf(1) must be the support lower bound", lower, x);
+            } else {
+                Assert.assertTrue("sf(isf(" + p + ")) = sf(" + x + ") = " + dist.survivalProbability(x) + " > p",
+                        dist.survivalProbability(x) <= p);
+                if (x > lower) {
+                    Assert.assertTrue("sf(isf(" + p + ") - 1) = sf(" + (x - 1) + ") = " +
+                            dist.survivalProbability(x - 1) + " <= p",
+                            dist.survivalProbability(x - 1) > p);
+                }
+                if (p >= 0.01 && p <= 0.99) {
+                    final int y = dist.inverseCumulativeProbability(1 - p);
+                    Assert.assertTrue("isf(" + p + ") = " + x + " but icdf(1 - p) = " + y,
+                            Math.abs((long) x - y) <= 1);
+                }
+            }
+        }
+    }
+
     /**
      * Verifies that illegal arguments are correctly handled
      */

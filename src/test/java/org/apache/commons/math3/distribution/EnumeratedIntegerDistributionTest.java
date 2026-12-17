@@ -177,4 +177,32 @@ public class EnumeratedIntegerDistributionTest {
         Assert.assertEquals(0.5, distribution.probability(2), Precision.EPSILON);
         Assert.assertEquals(0.5, distribution.cumulativeProbability(1), Precision.EPSILON);
     }
+    @Test
+    public void testSurvivalProbability() {
+        int[] points = new int[]{-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8};
+        double[] results = new double[]{1, 0.8, 0.8, 0.8, 0.8, 0.3, 0.3, 0.3, 0.3, 0, 0};
+        for (int p = 0; p < points.length; p++) {
+            Assert.assertEquals(results[p], testDistribution.survivalProbability(points[p]), 1e-10);
+        }
+    }
+
+    @Test
+    public void testInverseSurvivalProbability() {
+        Assert.assertEquals(-1, testDistribution.inverseSurvivalProbability(1));
+        Assert.assertEquals(-1, testDistribution.inverseSurvivalProbability(0.9));
+        Assert.assertEquals(3, testDistribution.inverseSurvivalProbability(0.7));
+        Assert.assertEquals(7, testDistribution.inverseSurvivalProbability(0.2));
+        Assert.assertEquals(7, testDistribution.inverseSurvivalProbability(0));
+    }
+
+    @Test
+    public void testSurvivalGenericConsistency() {
+        IntegerDistributionAbstractTest.verifySurvivalProbabilityConsistency(testDistribution,
+                IntegerDistributionAbstractTest.SURVIVAL_CONSISTENCY_TOLERANCE);
+        IntegerDistributionAbstractTest.verifyInverseSurvivalProbabilityConsistency(testDistribution);
+        final EnumeratedIntegerDistribution dist = new EnumeratedIntegerDistribution(new int[] {0, 1, 1, 2, 2, 2});
+        IntegerDistributionAbstractTest.verifySurvivalProbabilityConsistency(dist,
+                IntegerDistributionAbstractTest.SURVIVAL_CONSISTENCY_TOLERANCE);
+        IntegerDistributionAbstractTest.verifyInverseSurvivalProbabilityConsistency(dist);
+    }
 }

@@ -174,6 +174,112 @@ public abstract class AbstractIntegerDistribution implements IntegerDistribution
         return upper;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * The default implementation returns {@code 1 - cumulativeProbability(x)}.
+     * Subclasses should override it with a more accurate computation of the
+     * upper tail where one is available.
+     */
+    public double survivalProbability(int x) {
+        return 1.0 - cumulativeProbability(x);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * The default implementation returns
+     * <ul>
+     * <li>{@link #getSupportLowerBound()} for {@code p = 1},</li>
+     * <li>{@link #getSupportUpperBound()} for {@code p = 0}, and</li>
+     * <li>{@link #solveInverseSurvivalProbability(double, int, int)} for
+     *     {@code 0 < p < 1}, i.e. the smallest {@code x} with
+     *     {@code survivalProbability(x) <= p}, found by bisection on
+     *     {@link #survivalProbability(int)} (so {@code 1 - p} is never
+     *     formed when testing).</li>
+     * </ul>
+     * Ported from {@code AbstractDiscreteDistribution} of Apache Commons
+     * Statistics.
+     */
+    public int inverseSurvivalProbability(final double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+
+        // The cumulative probability is only used for the Chebyshev bracket
+        final double pc = 1.0 - p;
+        int lower = getSupportLowerBound();
+        if (pc == 0.0) {
+            return lower;
+        }
+        int upper = getSupportUpperBound();
+        if (p == 0.0) {
+            return upper;
+        }
+        if (lower == Integer.MIN_VALUE) {
+            if (checkedSurvivalProbability(lower) <= p) {
+                return lower;
+            }
+        } else {
+            lower -= 1; // this ensures survivalProbability(lower) > p, which
+                        // is important for the solving step
+        }
+
+        // use the one-sided Chebyshev inequality to narrow the bracket
+        // cf. inverseCumulativeProbability(double)
+        final double mu = getNumericalMean();
+        final double sigma = Math.sqrt(getNumericalVariance());
+        final boolean chebyshevApplies = !(Double.isInfinite(mu) || Double.isNaN(mu) ||
+                Double.isInfinite(sigma) || Double.isNaN(sigma) || sigma == 0.0);
+        if (chebyshevApplies) {
+            double tmp = mu - sigma * Math.sqrt(p / pc);
+            if (tmp > lower) {
+                lower = ((int) Math.ceil(tmp)) - 1;
+            }
+            tmp = mu + sigma * Math.sqrt(pc / p);
+            if (tmp < upper) {
+                upper = ((int) Math.ceil(tmp)) - 1;
+            }
+        }
+
+        return solveInverseSurvivalProbability(p, lower, upper);
+    }
+
+    /**
+     * This is a utility function used by {@link
+     * #inverseSurvivalProbability(double)}. It assumes {@code 0 < p < 1} and
+     * that the inverse survival probability lies in the bracket {@code
+     * (lower, upper]}. The implementation does simple bisection to find the
+     * smallest {@code x} with <code>P(X>x) <= p</code>, i.e.
+     * <code>inf{x in Z | P(X>x) <= p}</code>.
+     *
+     * @param p the survival probability
+     * @param lower a value satisfying {@code survivalProbability(lower) > p}
+     * @param upper a value satisfying {@code survivalProbability(upper) <= p}
+     * @return the smallest {@code (1-p)}-quantile of this distribution
+     */
+    protected int solveInverseSurvivalProbability(final double p, int lower, int upper) {
+        while (lower + 1 < upper) {
+            int xm = (lower + upper) / 2;
+            if (xm < lower || xm > upper) {
+                /*
+                 * Overflow.
+                 * There will never be an overflow in both calculation methods
+                 * for xm at the same time
+                 */
+                xm = lower + (upper - lower) / 2;
+            }
+
+            double pm = checkedSurvivalProbability(xm);
+            if (pm <= p) {
+                upper = xm;
+            } else {
+                lower = xm;
+            }
+        }
+        return upper;
+    }
+
     /** {@inheritDoc} */
 	public void reseedRandomGenerator(long seed) {
 		random.setSeed(seed);
@@ -224,6 +330,26 @@ public abstract class AbstractIntegerDistribution implements IntegerDistribution
         throws MathInternalError {
         double result = Double.NaN;
         result = cumulativeProbability(argument);
+        if (Double.isNaN(result)) {
+            throw new MathInternalError(LocalizedFormats
+                    .DISCRETE_CUMULATIVE_PROBABILITY_RETURNED_NAN, argument);
+        }
+        return result;
+    }
+
+    /**
+     * Computes the survival function and checks for {@code NaN} values
+     * returned. Rethrows any exception encountered evaluating the survival
+     * function. Throws {@code MathInternalError} if the survival function
+     * returns {@code NaN}.
+     *
+     * @param argument input value
+     * @return the survival probability
+     * @throws MathInternalError if the survival probability is {@code NaN}
+     */
+    private double checkedSurvivalProbability(int argument)
+        throws MathInternalError {
+        final double result = survivalProbability(argument);
         if (Double.isNaN(result)) {
             throw new MathInternalError(LocalizedFormats
                     .DISCRETE_CUMULATIVE_PROBABILITY_RETURNED_NAN, argument);

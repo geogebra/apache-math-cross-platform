@@ -61,6 +61,23 @@ public interface IntegerDistribution {
     double cumulativeProbability(int x0, int x1) throws NumberIsTooLargeException;
 
     /**
+     * For a random variable {@code X} whose values are distributed according
+     * to this distribution, this method returns {@code P(X > x)}. In other
+     * words, this method represents the complementary cumulative
+     * distribution function, also called the survival function.
+     * <p>
+     * Mathematically this equals {@code 1 - cumulativeProbability(x)}, but
+     * implementations should compute it without forming that difference
+     * where possible, so that small upper-tail probabilities keep their
+     * relative accuracy.</p>
+     *
+     * @param x the point at which the survival function is evaluated
+     * @return the probability that a random variable with this
+     * distribution takes a value greater than {@code x}
+     */
+    double survivalProbability(int x);
+
+    /**
      * Computes the quantile function of this distribution.
      * For a random variable {@code X} distributed according to this distribution,
      * the returned value is
@@ -77,6 +94,30 @@ public interface IntegerDistribution {
      * @throws OutOfRangeException if {@code p < 0} or {@code p > 1}
      */
     int inverseCumulativeProbability(double p) throws OutOfRangeException;
+
+    /**
+     * Computes the inverse of the survival function of this distribution.
+     * For a random variable {@code X} distributed according to this distribution,
+     * the returned value is
+     * <ul>
+     * <li><code>inf{x in Z | P(X>x) <= p}</code> for {@code 0 <= p < 1},</li>
+     * <li><code>inf{x in Z | P(X>x) < 1}</code> for {@code p = 1}.</li>
+     * </ul>
+     * Hence {@link #getSupportUpperBound()} is returned for {@code p = 0} and
+     * {@link #getSupportLowerBound()} for {@code p = 1}.
+     * If the result exceeds the range of the data type {@code int},
+     * then {@code Integer.MIN_VALUE} or {@code Integer.MAX_VALUE} is returned.
+     * <p>
+     * Mathematically this is {@code inverseCumulativeProbability(1 - p)}, but
+     * implementations should avoid forming {@code 1 - p} so that small
+     * upper-tail probabilities can be inverted accurately.</p>
+     *
+     * @param p the survival probability
+     * @return the smallest {@code (1-p)}-quantile of this distribution
+     * (largest 0-quantile for {@code p = 1})
+     * @throws OutOfRangeException if {@code p < 0} or {@code p > 1}
+     */
+    int inverseSurvivalProbability(double p) throws OutOfRangeException;
 
     /**
      * Use this method to get the numerical value of the mean of this

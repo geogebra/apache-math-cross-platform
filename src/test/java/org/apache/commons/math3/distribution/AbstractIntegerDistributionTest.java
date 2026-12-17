@@ -16,6 +16,8 @@
  */
 package org.apache.commons.math3.distribution;
 
+import org.apache.commons.math3.exception.OutOfRangeException;
+import org.apache.commons.math3.util.FastMath;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -71,6 +73,140 @@ public class AbstractIntegerDistributionTest {
         }
         for (int i = 0; i < 6; i++) {
             Assert.assertEquals(p, diceDistribution.cumulativeProbability(i, i+1), 1E-12);
+        }
+    }
+
+    @Test
+    public void testSurvivalProbabilitiesSingleArguments() {
+        // default implementation 1 - cdf
+        for (int i = 0; i < 8; i++) {
+            Assert.assertEquals(1 - diceDistribution.cumulativeProbability(i),
+                    diceDistribution.survivalProbability(i), 0.0);
+        }
+        Assert.assertEquals(1.0, diceDistribution.survivalProbability(0), 0.0);
+        Assert.assertEquals(0.0, diceDistribution.survivalProbability(6), 0.0);
+    }
+
+    /** Mirrors AbstractDiscreteDistributionTest.testInverseSurvivalProbabilityMethod of Commons Statistics. */
+    @Test
+    public void testInverseSurvivalProbabilityMethod() {
+        // This must be consistent with its own survival probability
+        final double[] sf = new double[6];
+        for (int i = 0; i < 6; i++) {
+            sf[i] = diceDistribution.survivalProbability(i + 1);
+        }
+        Assert.assertEquals("Incorrect survival probability at upper bound", 0.0, sf[5], 0.0);
+        Assert.assertEquals(1, diceDistribution.inverseSurvivalProbability(1));
+        Assert.assertEquals(6, diceDistribution.inverseSurvivalProbability(0));
+        for (int i = 0; i < 6; i++) {
+            final int x = i + 1;
+            Assert.assertEquals(x, diceDistribution.inverseSurvivalProbability(FastMath.nextAfter(sf[i], 1)));
+            Assert.assertEquals(x, diceDistribution.inverseSurvivalProbability(sf[i]));
+            if (x < 6) {
+                Assert.assertEquals(x + 1, diceDistribution.inverseSurvivalProbability(FastMath.nextAfter(sf[i], 0)));
+            }
+        }
+    }
+
+    @Test
+    public void testSurvivalGenericConsistency() {
+        IntegerDistributionAbstractTest.verifySurvivalProbabilityConsistency(diceDistribution, 0.0);
+        IntegerDistributionAbstractTest.verifyInverseSurvivalProbabilityConsistency(diceDistribution);
+    }
+
+    @Test(expected = OutOfRangeException.class)
+    public void testInverseSurvivalProbabilityBelowZero() {
+        diceDistribution.inverseSurvivalProbability(-0.1);
+    }
+
+    @Test(expected = OutOfRangeException.class)
+    public void testInverseSurvivalProbabilityAboveOne() {
+        diceDistribution.inverseSurvivalProbability(1.1);
+    }
+
+    /**
+     * Mirrors AbstractDiscreteDistributionTest.testInverseCumulativeProbabilityExtremes
+     * of Commons Statistics: a lower bound of {@code Integer.MIN_VALUE}.
+     */
+    @Test
+    public void testInverseSurvivalProbabilityExtremes() {
+        final AbstractIntegerDistribution dist = new FourPointDistribution(Integer.MIN_VALUE,
+                1.5 + Integer.MIN_VALUE, 15.0 / 12);
+        Assert.assertEquals(dist.getSupportLowerBound(), dist.inverseSurvivalProbability(1.0));
+        Assert.assertEquals(Integer.MIN_VALUE, dist.inverseSurvivalProbability(0.95));
+        Assert.assertEquals(Integer.MIN_VALUE + 1, dist.inverseSurvivalProbability(0.65));
+        Assert.assertEquals(Integer.MIN_VALUE + 2, dist.inverseSurvivalProbability(0.45));
+        Assert.assertEquals(dist.getSupportUpperBound(), dist.inverseSurvivalProbability(0.0));
+        // inverse cumulative probability unchanged
+        Assert.assertEquals(Integer.MIN_VALUE, dist.inverseCumulativeProbability(0.05));
+        Assert.assertEquals(Integer.MIN_VALUE + 1, dist.inverseCumulativeProbability(0.35));
+        Assert.assertEquals(Integer.MIN_VALUE + 2, dist.inverseCumulativeProbability(0.55));
+    }
+
+    /**
+     * Mirrors AbstractDiscreteDistributionTest.testInverseCumulativeProbabilityWithNoMean
+     * of Commons Statistics: a NaN mean prevents the Chebyshev bracketing.
+     */
+    @Test
+    public void testInverseSurvivalProbabilityWithNoMean() {
+        final AbstractIntegerDistribution dist = new FourPointDistribution(0, Double.NaN, Double.NaN);
+        Assert.assertEquals(dist.getSupportLowerBound(), dist.inverseSurvivalProbability(1.0));
+        Assert.assertEquals(0, dist.inverseSurvivalProbability(0.95));
+        Assert.assertEquals(1, dist.inverseSurvivalProbability(0.65));
+        Assert.assertEquals(2, dist.inverseSurvivalProbability(0.45));
+        Assert.assertEquals(dist.getSupportUpperBound(), dist.inverseSurvivalProbability(0.0));
+    }
+
+    /** Uniform distribution on {lower, ..., lower + 3} using only the default methods. */
+    private static class FourPointDistribution extends AbstractIntegerDistribution {
+        private static final long serialVersionUID = 1L;
+        private final int lower;
+        private final double mean;
+        private final double variance;
+
+        FourPointDistribution(int lower, double mean, double variance) {
+            super(null);
+            this.lower = lower;
+            this.mean = mean;
+            this.variance = variance;
+        }
+
+        public double probability(int x) {
+            throw new AssertionError();
+        }
+
+        public double cumulativeProbability(int x) {
+            final long y = (long) x - lower;
+            if (y < 0) {
+                return 0;
+            } else if (y == 0) {
+                return 0.25;
+            } else if (y == 1) {
+                return 0.5;
+            } else if (y == 2) {
+                return 0.75;
+            }
+            return 1.0;
+        }
+
+        public double getNumericalMean() {
+            return mean;
+        }
+
+        public double getNumericalVariance() {
+            return variance;
+        }
+
+        public int getSupportLowerBound() {
+            return lower;
+        }
+
+        public int getSupportUpperBound() {
+            return lower + 3;
+        }
+
+        public boolean isSupportConnected() {
+            return true;
         }
     }
 

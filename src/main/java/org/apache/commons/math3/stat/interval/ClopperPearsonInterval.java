@@ -37,16 +37,16 @@ public class ClopperPearsonInterval implements BinomialConfidenceInterval {
         final double alpha = (1.0 - confidenceLevel) / 2.0;
 
         if (numberOfSuccesses > 0) {
-            final FDistribution distributionLowerBound = new FDistribution(2 * (numberOfTrials - numberOfSuccesses + 1),
-                                                                           2 * numberOfSuccesses);
+            final FDistribution distributionLowerBound = new FDistribution(2.0 * (numberOfTrials - numberOfSuccesses + 1),
+                                                                           2.0 * numberOfSuccesses);
             final double fValueLowerBound = distributionLowerBound.inverseCumulativeProbability(1 - alpha);
             lowerBound = numberOfSuccesses /
                          (numberOfSuccesses + (numberOfTrials - numberOfSuccesses + 1) * fValueLowerBound);
         }
 
         if (numberOfSuccesses < numberOfTrials) {
-            final FDistribution distributionUpperBound = new FDistribution(2 * (numberOfSuccesses + 1),
-                                                                           2 * (numberOfTrials - numberOfSuccesses));
+            final FDistribution distributionUpperBound = new FDistribution(2.0 * (numberOfSuccesses + 1),
+                                                                           2.0 * (numberOfTrials - numberOfSuccesses));
             final double fValueUpperBound = distributionUpperBound.inverseCumulativeProbability(1 - alpha);
             upperBound = (numberOfSuccesses + 1) * fValueUpperBound /
                          (numberOfTrials - numberOfSuccesses + (numberOfSuccesses + 1) * fValueUpperBound);

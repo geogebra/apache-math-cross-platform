@@ -47,6 +47,17 @@ public class ClopperPearsonIntervalTest extends BinomialConfidenceIntervalAbstra
         Assert.assertEquals(1, interval.getUpperBound(), 0d);
     }
 
+    /** The degrees of freedom 2 * (trials - successes + 1) etc. must not overflow an int. */
+    @Test
+    public void testLargeNumberOfTrials() {
+        // reference values computed with scipy.stats.beta.ppf(0.025, x, n - x + 1)
+        // and scipy.stats.beta.ppf(0.975, x + 1, n - x)
+        final ConfidenceInterval interval =
+            new ClopperPearsonInterval().createInterval(2000000000, 1500000000, 0.95);
+        Assert.assertEquals(0.7499810221184726, interval.getLowerBound(), 1e-9);
+        Assert.assertEquals(0.7500189771578546, interval.getUpperBound(), 1e-9);
+    }
+
     // number of successes = 0, number of trials = N
     @Test
     public void testCase1() {

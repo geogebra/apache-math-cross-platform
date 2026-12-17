@@ -52,6 +52,44 @@ public class FastMathTest {
     }
 
     @Test
+    public void testHyperbolicInversesSpecial() {
+        // asinh: signed zeros, infinities and NaN
+        Assert.assertEquals(Double.doubleToLongBits(-0.0), Double.doubleToLongBits(FastMath.asinh(-0.0)));
+        Assert.assertEquals(Double.doubleToLongBits(0.0), Double.doubleToLongBits(FastMath.asinh(0.0)));
+        Assert.assertEquals(Double.POSITIVE_INFINITY, FastMath.asinh(Double.POSITIVE_INFINITY), 0);
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, FastMath.asinh(Double.NEGATIVE_INFINITY), 0);
+        Assert.assertTrue(Double.isNaN(FastMath.asinh(Double.NaN)));
+
+        // acosh: infinity, arguments below 1 and NaN
+        Assert.assertEquals(Double.POSITIVE_INFINITY, FastMath.acosh(Double.POSITIVE_INFINITY), 0);
+        Assert.assertTrue(Double.isNaN(FastMath.acosh(Math.nextDown(1.0))));
+        Assert.assertTrue(Double.isNaN(FastMath.acosh(0.0)));
+        Assert.assertTrue(Double.isNaN(FastMath.acosh(Double.NEGATIVE_INFINITY)));
+        Assert.assertTrue(Double.isNaN(FastMath.acosh(Double.NaN)));
+        Assert.assertEquals(Double.doubleToLongBits(0.0), Double.doubleToLongBits(FastMath.acosh(1.0)));
+
+        // MATH-1692: Detect overflow in sqrt(a * a +/- 1) and (2 * a)
+        // (expected values were computed upstream with AccurateMath.log, the fork uses Math.log)
+        Assert.assertTrue(Double.isNaN(FastMath.acosh(-Double.MAX_VALUE)));
+        Assert.assertEquals(-710.4758600739439, FastMath.asinh(-Double.MAX_VALUE), Math.ulp(710.4758600739439));
+        Assert.assertEquals(710.4758600739439, FastMath.asinh(Double.MAX_VALUE), Math.ulp(710.4758600739439));
+        Assert.assertEquals(710.4758600739439, FastMath.acosh(Double.MAX_VALUE), Math.ulp(710.4758600739439));
+        // Value from mpmath.asinh version 1.4.1
+        Assert.assertEquals(-461.210165779369082082748645271, FastMath.asinh(-1e200), Math.ulp(461.2101657793691));
+        Assert.assertEquals(461.210165779369082082748645271, FastMath.asinh(1e200), Math.ulp(461.2101657793691));
+        Assert.assertEquals(461.210165779369082082748645271, FastMath.acosh(1e200), Math.ulp(461.2101657793691));
+
+        // around the thresholds 2^27 and 2^1023 the result stays monotonic and accurate
+        for (double a : new double[] { 0x1p27, 0x1p1023 }) {
+            final double below = Math.nextDown(a);
+            Assert.assertTrue(FastMath.asinh(below) <= FastMath.asinh(a));
+            Assert.assertTrue(FastMath.acosh(below) <= FastMath.acosh(a));
+            Assert.assertEquals(Math.log(a) + Math.log(2), FastMath.asinh(a), 2 * Math.ulp(FastMath.asinh(a)));
+            Assert.assertEquals(Math.log(a) + Math.log(2), FastMath.acosh(a), 2 * Math.ulp(FastMath.acosh(a)));
+        }
+    }
+
+    @Test
     public void testNextAfter() {
         // 0x402fffffffffffff 0x404123456789abcd -> 4030000000000000
         Assert.assertEquals(16.0, FastMath.nextAfter(15.999999999999998, 34.27555555555555), 0.0);

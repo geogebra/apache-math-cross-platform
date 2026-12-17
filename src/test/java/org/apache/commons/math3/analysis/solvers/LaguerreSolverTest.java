@@ -17,6 +17,8 @@
 package org.apache.commons.math3.analysis.solvers;
 
 import org.apache.commons.math3.analysis.polynomials.PolynomialFunction;
+import org.apache.commons.math3.exception.ConvergenceException;
+import org.apache.commons.math3.exception.NotFiniteNumberException;
 import org.apache.commons.math3.exception.NumberIsTooLargeException;
 import org.apache.commons.math3.exception.NoBracketingException;
 import org.apache.commons.math3.exception.TooManyEvaluationsException;
@@ -196,5 +198,37 @@ public final class LaguerreSolverTest {
             // expected
         }
 
+    }
+    // MATH-1691: non-finite coefficients must not make the solver spin
+    // (solveAllComplex(double[], double) has no evaluation limit).
+    @Test(expected=NotFiniteNumberException.class, timeout=10000)
+    public void testSolveAllComplexBadCoefficient1() {
+        final double[] coefficients = { Double.POSITIVE_INFINITY, 1, 4 };
+        new LaguerreSolver().solveAllComplex(coefficients, 0);
+    }
+
+    @Test(expected=NotFiniteNumberException.class, timeout=10000)
+    public void testSolveAllComplexBadCoefficient2() {
+        final double[] coefficients = { 1, Double.NEGATIVE_INFINITY, 3 };
+        new LaguerreSolver().solveAllComplex(coefficients, 0);
+    }
+
+    @Test(expected=NotFiniteNumberException.class, timeout=10000)
+    public void testSolveAllComplexBadCoefficient3() {
+        final double[] coefficients = { 1, -2, Double.NaN };
+        new LaguerreSolver().solveAllComplex(coefficients, 0);
+    }
+
+    @Test(expected=NotFiniteNumberException.class, timeout=10000)
+    public void testSolveComplexBadCoefficient() {
+        final double[] coefficients = { 1, Double.NaN, 3 };
+        new LaguerreSolver().solveComplex(coefficients, 0);
+    }
+
+    // MATH-1691: iteration must abort as soon as the current estimate is NaN.
+    @Test(expected=ConvergenceException.class, timeout=10000)
+    public void testSolveAllComplexNaNStartValue() {
+        final double[] coefficients = { -1, 0, 1 };
+        new LaguerreSolver().solveAllComplex(coefficients, Double.NaN);
     }
 }

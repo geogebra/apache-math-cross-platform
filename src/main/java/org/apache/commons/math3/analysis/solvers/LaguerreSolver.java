@@ -19,12 +19,14 @@ package org.apache.commons.math3.analysis.solvers;
 import org.apache.commons.math3.analysis.polynomials.PolynomialFunction;
 import org.apache.commons.math3.complex.Complex;
 import org.apache.commons.math3.complex.ComplexUtils;
+import org.apache.commons.math3.exception.ConvergenceException;
 import org.apache.commons.math3.exception.NoBracketingException;
 import org.apache.commons.math3.exception.NoDataException;
 import org.apache.commons.math3.exception.NullArgumentException;
 import org.apache.commons.math3.exception.NumberIsTooLargeException;
 import org.apache.commons.math3.exception.TooManyEvaluationsException;
 import org.apache.commons.math3.exception.util.LocalizedFormats;
+import org.apache.commons.math3.util.MathUtils;
 
 /**
  * Implements the <a href="http://mathworld.wolfram.com/LaguerresMethod.html">
@@ -365,6 +367,9 @@ public class LaguerreSolver extends AbstractPolynomialSolver {
          * @throws NullArgumentException if the {@code coefficients} is
          * {@code null}.
          * @throws NoDataException if the {@code coefficients} array is empty.
+         * @throws org.apache.commons.math3.exception.NotFiniteNumberException
+         * if a coefficient is not finite.
+         * @throws ConvergenceException if the iteration produces NaN.
          */
         public Complex solve(Complex coefficients[], Complex initial)
             throws NullArgumentException,
@@ -379,6 +384,11 @@ public class LaguerreSolver extends AbstractPolynomialSolver {
                 throw new NoDataException(LocalizedFormats.POLYNOMIAL);
             }
 
+            for (Complex c : coefficients) {
+                MathUtils.checkFinite(c.getReal());
+                MathUtils.checkFinite(c.getImaginary());
+            }
+
             final double absoluteAccuracy = getAbsoluteAccuracy();
             final double relativeAccuracy = getRelativeAccuracy();
             final double functionValueAccuracy = getFunctionValueAccuracy();
@@ -390,6 +400,11 @@ public class LaguerreSolver extends AbstractPolynomialSolver {
             Complex oldz = new Complex(Double.POSITIVE_INFINITY,
                                        Double.POSITIVE_INFINITY);
             while (true) {
+                if (z.isNaN()) {
+                    // Abort potentially "infinite" iteration.
+                    throw new ConvergenceException();
+                }
+
                 // Compute pv (polynomial value), dv (derivative value), and
                 // d2v (second derivative value) simultaneously.
                 Complex pv = coefficients[n];

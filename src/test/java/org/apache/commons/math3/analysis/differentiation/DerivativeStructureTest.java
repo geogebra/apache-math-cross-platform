@@ -323,6 +323,39 @@ public class DerivativeStructureTest extends ExtendedFieldElementAbstractTest<De
                 Assert.assertTrue(Double.isNaN(zeroZero.getPartialDerivative(1, 1, 0)));
             }
 
+            // very special case: 0^0 where the power is a primitive
+            DerivativeStructure zeroDsZeroDouble = new DerivativeStructure(3,  maxOrder, 0, 0.0).pow(0.0);
+            boolean first = true;
+            for (final double d : zeroDsZeroDouble.getAllDerivatives()) {
+                if (first) {
+                    Assert.assertEquals(1.0, d, 0.0);
+                    first = false;
+                } else {
+                    Assert.assertEquals(0.0, d, 0.0);
+                }
+            }
+            DerivativeStructure zeroDsZeroInt = new DerivativeStructure(3,  maxOrder, 0, 0.0).pow(0);
+            first = true;
+            for (final double d : zeroDsZeroInt.getAllDerivatives()) {
+                if (first) {
+                    Assert.assertEquals(1.0, d, 0.0);
+                    first = false;
+                } else {
+                    Assert.assertEquals(0.0, d, 0.0);
+                }
+            }
+            // x^0 = 1 even for x = NaN
+            DerivativeStructure nanDsZeroDouble = new DerivativeStructure(3,  maxOrder, 0, Double.NaN).pow(0.0);
+            first = true;
+            for (final double d : nanDsZeroDouble.getAllDerivatives()) {
+                if (first) {
+                    Assert.assertEquals(1.0, d, 0.0);
+                    first = false;
+                } else {
+                    Assert.assertEquals(0.0, d, 0.0);
+                }
+            }
+
         }
 
     }

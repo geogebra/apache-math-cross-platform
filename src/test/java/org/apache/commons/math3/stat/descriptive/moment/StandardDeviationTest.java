@@ -92,4 +92,17 @@ public class StandardDeviationTest extends StorelessUnivariateStatisticAbstractT
         return Math.sqrt(sum / v.length);
     }
 
+    /**
+     * MATH-1205: evaluate must not change the internal state of the statistic.
+     */
+    @Test
+    public void testEvaluateDoesNotChangeInternalState() {
+        StandardDeviation sd = new StandardDeviation();
+        sd.increment(1);
+        sd.increment(3);
+        Assert.assertEquals(1.0, sd.evaluate(new double[] {5, 6, 7}), 0);
+        Assert.assertEquals(2, sd.getN());
+        Assert.assertEquals(Math.sqrt(2.0), sd.getResult(), 0);
+    }
+
 }

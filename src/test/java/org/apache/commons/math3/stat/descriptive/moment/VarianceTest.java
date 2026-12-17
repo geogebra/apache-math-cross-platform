@@ -114,4 +114,21 @@ public class VarianceTest extends StorelessUnivariateStatisticAbstractTest{
 
     }
 
+    /**
+     * MATH-1205: evaluate must not change the internal state of the statistic.
+     */
+    @Test
+    public void testEvaluateDoesNotChangeInternalState() {
+        Variance v = new Variance();
+        v.increment(1);
+        v.increment(3);
+        Assert.assertEquals(1.0, v.evaluate(new double[] {5, 6, 7}), 0);
+        Assert.assertEquals(2, v.getN());
+        Assert.assertEquals(2.0, v.getResult(), 0);
+
+        Assert.assertEquals(1.0, v.evaluate(new double[] {5, 6, 7}, new double[] {1, 1, 1}, 0, 3), 0);
+        Assert.assertEquals(2, v.getN());
+        Assert.assertEquals(2.0, v.getResult(), 0);
+    }
+
 }

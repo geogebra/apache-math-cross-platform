@@ -745,6 +745,20 @@ public final class EmpiricalDistributionTest extends RealDistributionAbstractTes
         inputDistribution.inverseCumulativeProbability(0.7166666666666669);
     }
 
+    // MATH-1531: the upstream data above do not trigger the rounding in this code base.
+    @Test
+    public void testMath1531SmallSample() {
+        final EmpiricalDistribution dist = new EmpiricalDistribution(4);
+        dist.load(new double[] {
+            47.44, 49.86, 49.5, 50.51, 49.16, 49.0, 51.66, 48.09,
+            50.28, 51.68, 52.82, 50.5, 49.48, 50.32, 50.55
+        });
+        // Must not throw. As upstream, the result is the inverse cumulative
+        // probability of the (Gaussian) kernel at 1, i.e. +Infinity here.
+        final double v = dist.inverseCumulativeProbability(0.8);
+        Assert.assertFalse("v=" + v, Double.isNaN(v));
+    }
+
 
     /**
      * Empirical distribution using a constant smoothing kernel.

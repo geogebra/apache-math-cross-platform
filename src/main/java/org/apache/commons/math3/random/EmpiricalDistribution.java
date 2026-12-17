@@ -35,6 +35,7 @@ import org.apache.commons.math3.exception.util.LocalizedFormats;
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.apache.commons.math3.stat.descriptive.SummaryStatistics;
 import org.apache.commons.math3.util.MathUtils;
+import org.apache.commons.math3.util.Precision;
 
 /**
  * <p>Represents an <a href="http://http://en.wikipedia.org/wiki/Empirical_distribution_function">
@@ -703,7 +704,12 @@ public class EmpiricalDistribution extends AbstractRealDistribution {
         if (pCrit <= 0) {
             return lower;
         }
-        return kernel.inverseCumulativeProbability(kBminus + pCrit * kB / pB);
+
+        final double cP = kBminus + pCrit * kB / pB;
+
+        return Precision.equals(cP, 1d) ?
+            kernel.inverseCumulativeProbability(1d) :
+            kernel.inverseCumulativeProbability(cP);
     }
 
     /**

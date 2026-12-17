@@ -481,10 +481,12 @@ public class Gamma {
     /**
      * Computes the trigamma function of x.
      * This function is derived by taking the derivative of the implementation
-     * of digamma.
+     * of digamma. The reflection formula
+     * trigamma(1 - x) + trigamma(x) = pi^2 / sin^2(pi x)
+     * is used for negative values.
      *
      * @param x Argument.
-     * @return trigamma(x) to within 10-8 relative or absolute error whichever is smaller
+     * @return trigamma(x) to within 10^-8 relative or absolute error whichever is smaller
      * @see <a href="http://en.wikipedia.org/wiki/Trigamma_function">Trigamma</a>
      * @see Gamma#digamma(double)
      * @since 2.0
@@ -492,6 +494,18 @@ public class Gamma {
     public static double trigamma(double x) {
         if (Double.isNaN(x) || Double.isInfinite(x)) {
             return x;
+        }
+
+        if (x < 0) {
+            if (x == Math.floor(x)) {
+                // double pole at the non-positive integers
+                return Double.POSITIVE_INFINITY;
+            }
+            // use reflection formula to fall back into positive values;
+            // sin^2 has period 1 and x - rint(x) is exact, which keeps
+            // the accuracy of sin(pi x) close to the poles and for large |x|
+            final double sin = Math.sin(Math.PI * (x - Math.rint(x)));
+            return Math.PI * Math.PI / (sin * sin) - trigamma(1 - x);
         }
 
         if (x > 0 && x <= S_LIMIT) {

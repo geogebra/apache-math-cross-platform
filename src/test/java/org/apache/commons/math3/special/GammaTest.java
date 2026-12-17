@@ -178,6 +178,33 @@ public class GammaTest {
         }
     }
 
+    /**
+     * trigamma used one recursive call per unit of |x| for negative x,
+     * which was slow and overflowed the stack for large negative arguments.
+     */
+    @Test
+    public void testTrigammaNegativeArgs() {
+        // reference values computed with mpmath.psi(1, x) (40 digits) at the exact double arguments
+        final double[] data = {
+            -0.5, 8.9348022005446793094,
+            -0.8, 27.829877205423790118,
+            -2.5, 9.5392466449891237539,
+            -6.3, 14.932617934670926218,
+            -100.7, 15.069532360278806797,
+            -1000.3, 15.078414502249116676,
+            -12345.678, 13.735213862761746462,
+            -100000.3, 15.079403702681996916,
+            -999999.5, 9.8696034010893586189
+        };
+        for (int i = 0; i < data.length; i += 2) {
+            Assert.assertEquals("trigamma " + data[i], data[i + 1], Gamma.trigamma(data[i]), 1e-8 * data[i + 1]);
+        }
+        // poles at the non-positive integers
+        Assert.assertEquals(Double.POSITIVE_INFINITY, Gamma.trigamma(0.0), 0);
+        Assert.assertEquals(Double.POSITIVE_INFINITY, Gamma.trigamma(-1.0), 0);
+        Assert.assertEquals(Double.POSITIVE_INFINITY, Gamma.trigamma(-1e6), 0);
+    }
+
     @Test
     public void testTrigammaNonRealArgs() {
         Assert.assertTrue(Double.isNaN(Gamma.trigamma(Double.NaN)));

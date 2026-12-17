@@ -25,7 +25,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.TreeSet;
 
-import org.apache.commons.math3.distribution.UniformIntegerDistribution;
 import org.apache.commons.math3.exception.DimensionMismatchException;
 import org.apache.commons.math3.exception.MathArithmeticException;
 import org.apache.commons.math3.exception.MathIllegalArgumentException;
@@ -211,17 +210,19 @@ public class MathArrays {
      *
      * @param p1 the first point
      * @param p2 the second point
-     * @return the L<sub>1</sub> distance between the two points
+     * @return the L<sub>1</sub> distance between the two points, or
+     * {@link Integer#MAX_VALUE} if the distance is too large to be
+     * represented as an {@code int}
      * @throws DimensionMismatchException if the array lengths differ.
      */
     public static int distance1(int[] p1, int[] p2)
     throws DimensionMismatchException {
         checkEqualLength(p1, p2);
-        int sum = 0;
+        long sum = 0;
         for (int i = 0; i < p1.length; i++) {
-            sum += Math.abs(p1[i] - p2[i]);
+            sum += Math.abs((long) p1[i] - p2[i]);
         }
-        return sum;
+        return sum > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) sum;
     }
 
     /**
@@ -268,7 +269,7 @@ public class MathArrays {
       checkEqualLength(p1, p2);
       double sum = 0;
       for (int i = 0; i < p1.length; i++) {
-          final double dp = p1[i] - p2[i];
+          final double dp = (double) p1[i] - p2[i];
           sum += dp * dp;
       }
       return Math.sqrt(sum);
@@ -297,17 +298,19 @@ public class MathArrays {
      *
      * @param p1 the first point
      * @param p2 the second point
-     * @return the L<sub>&infin;</sub> distance between the two points
+     * @return the L<sub>&infin;</sub> distance between the two points, or
+     * {@link Integer#MAX_VALUE} if the distance is too large to be
+     * represented as an {@code int}
      * @throws DimensionMismatchException if the array lengths differ.
      */
     public static int distanceInf(int[] p1, int[] p2)
     throws DimensionMismatchException {
         checkEqualLength(p1, p2);
-        int max = 0;
+        long max = 0;
         for (int i = 0; i < p1.length; i++) {
-            max = Math.max(max, Math.abs(p1[i] - p2[i]));
+            max = Math.max(max, Math.abs((long) p1[i] - p2[i]));
         }
-        return max;
+        return max > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) max;
     }
 
     /**
@@ -467,7 +470,8 @@ public class MathArrays {
      * @param abort Whether to throw an exception if the check fails.
      * @return {@code true} if the array is sorted.
      * @throws NonMonotonicSequenceException if the array is not sorted
-     * and {@code abort} is {@code true}.
+     * and {@code abort} is {@code true}. A comparison involving {@code NaN}
+     * fails the check.
      */
     public static boolean checkOrder(double[] val, OrderDirection dir,
                                      boolean strict, boolean abort)
@@ -478,6 +482,11 @@ public class MathArrays {
         int index;
         ITEM:
         for (index = 1; index < max; index++) {
+            if (Double.isNaN(val[index]) ||
+                Double.isNaN(previous)) {
+                // NaN cannot be ordered.
+                break ITEM;
+            }
             switch (dir) {
             case INCREASING:
                 if (strict) {
@@ -1639,8 +1648,7 @@ public class MathArrays {
                 if (i == start) {
                     target = start;
                 } else {
-                    // NumberIsTooLargeException cannot occur.
-                    target = new UniformIntegerDistribution(rng, start, i).sample();
+                    target = rng.nextInt(i - start + 1) + start;
                 }
                 final int temp = list[target];
                 list[target] = list[i];
@@ -1654,8 +1662,7 @@ public class MathArrays {
                 if (i == start) {
                     target = start;
                 } else {
-                    // NumberIsTooLargeException cannot occur.
-                    target = new UniformIntegerDistribution(rng, i, start).sample();
+                    target = rng.nextInt(start - i + 1) + i;
                 }
                 final int temp = list[target];
                 list[target] = list[i];
@@ -1785,9 +1792,9 @@ public class MathArrays {
             throw new NotPositiveException(LocalizedFormats.LENGTH, Integer.valueOf(length));
         }
 
-        if (begin + length > values.length) {
+        if ((long) begin + length > values.length) {
             throw new NumberIsTooLargeException(LocalizedFormats.SUBARRAY_ENDS_AFTER_ARRAY_END,
-                    Integer.valueOf(begin + length), Integer.valueOf(values.length), true);
+                    Long.valueOf((long) begin + length), Integer.valueOf(values.length), true);
         }
 
         if (length == 0 && !allowEmpty) {
@@ -1813,6 +1820,7 @@ public class MathArrays {
      *     <li>the weights array contains one or more infinite values</li>
      *     <li>the weights array contains one or more NaN values</li>
      *     <li>the weights array contains negative values</li>
+     *     <li>the weights array does not contain at least one non-zero value (applies when length is non zero)</li>
      *     <li>the start and length arguments do not determine a valid array</li></ul>
      * </li>
      * <li>returns <code>false</li> if the array is non-null, but
@@ -1850,6 +1858,7 @@ public class MathArrays {
      *     <li>the weights array contains one or more infinite values</li>
      *     <li>the weights array contains one or more NaN values</li>
      *     <li>the weights array contains negative values</li>
+     *     <li>the weights array does not contain at least one non-zero value (applies when length is non zero)</li>
      *     <li>the start and length arguments do not determine a valid array</li></ul>
      * </li>
      * <li>returns <code>false</li> if the array is non-null, but
@@ -1877,28 +1886,35 @@ public class MathArrays {
 
         checkEqualLength(weights, values);
 
-        boolean containsPositiveWeight = false;
-        for (int i = begin; i < begin + length; i++) {
-            final double weight = weights[i];
-            if (Double.isNaN(weight)) {
-                throw new MathIllegalArgumentException(LocalizedFormats.NAN_ELEMENT_AT_INDEX, Integer.valueOf(i));
+        // verify range before using the range
+        if (!verifyValues(values, begin, length, allowEmpty)) {
+            return false;
+        }
+
+        if (length != 0) {
+            boolean containsPositiveWeight = false;
+            for (int i = begin; i < begin + length; i++) {
+                final double weight = weights[i];
+                if (Double.isNaN(weight)) {
+                    throw new MathIllegalArgumentException(LocalizedFormats.NAN_ELEMENT_AT_INDEX, Integer.valueOf(i));
+                }
+                if (Double.isInfinite(weight)) {
+                    throw new MathIllegalArgumentException(LocalizedFormats.INFINITE_ARRAY_ELEMENT, Double.valueOf(weight), Integer.valueOf(i));
+                }
+                if (weight < 0) {
+                    throw new MathIllegalArgumentException(LocalizedFormats.NEGATIVE_ELEMENT_AT_INDEX, Integer.valueOf(i), Double.valueOf(weight));
+                }
+                if (!containsPositiveWeight && weight > 0.0) {
+                    containsPositiveWeight = true;
+                }
             }
-            if (Double.isInfinite(weight)) {
-                throw new MathIllegalArgumentException(LocalizedFormats.INFINITE_ARRAY_ELEMENT, Double.valueOf(weight), Integer.valueOf(i));
-            }
-            if (weight < 0) {
-                throw new MathIllegalArgumentException(LocalizedFormats.NEGATIVE_ELEMENT_AT_INDEX, Integer.valueOf(i), Double.valueOf(weight));
-            }
-            if (!containsPositiveWeight && weight > 0.0) {
-                containsPositiveWeight = true;
+
+            if (!containsPositiveWeight) {
+                throw new MathIllegalArgumentException(LocalizedFormats.WEIGHT_AT_LEAST_ONE_NON_ZERO);
             }
         }
 
-        if (!containsPositiveWeight) {
-            throw new MathIllegalArgumentException(LocalizedFormats.WEIGHT_AT_LEAST_ONE_NON_ZERO);
-        }
-
-        return verifyValues(values, begin, length, allowEmpty);
+        return true;
     }
 
     /**

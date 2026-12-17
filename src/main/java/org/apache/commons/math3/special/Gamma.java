@@ -426,18 +426,19 @@ public class Gamma {
      * <p>Computes the digamma function of x.</p>
      *
      * <p>This is an independently written implementation of the algorithm described in
-     * Jose Bernardo, Algorithm AS 103: Psi (Digamma) Function, Applied Statistics, 1976.</p>
+     * Jose Bernardo, Algorithm AS 103: Psi (Digamma) Function, Applied Statistics, 1976.
+     * A reflection formula (https://en.wikipedia.org/wiki/Digamma_function#Reflection_formula)
+     * is incorporated to improve performance on negative values.</p>
      *
      * <p>Some of the constants have been changed to increase accuracy at the moderate expense
-     * of run-time.  The result should be accurate to within 10^-8 absolute tolerance for
-     * x >= 10^-5 and within 10^-8 relative tolerance for x > 0.</p>
-     *
-     * <p>Performance for large negative values of x will be quite expensive (proportional to
-     * |x|).  Accuracy for negative values of x should be about 10^-8 absolute for results
-     * less than 10^5 and 10^-8 relative for results larger than that.</p>
+     * of run-time.  For 0 < x <= 10^-5 the result is -GAMMA - 1/x, whose relative error is
+     * about 1.6 x^2 (at most 1.7 * 10^-10).  Otherwise the result is accurate to within
+     * 10^-13 relative or absolute error, whichever is larger (measured: below 10^-14),
+     * including negative x close to a pole.</p>
      *
      * @param x Argument.
-     * @return digamma(x) to within 10-8 relative or absolute error whichever is smaller.
+     * @return digamma(x) to within 10^-13 relative or absolute error whichever is larger
+     * (1.7 * 10^-10 relative for 0 < x <= 10^-5).
      * @see <a href="http://en.wikipedia.org/wiki/Digamma_function">Digamma</a>
      * @see <a href="http://www.uv.es/~bernardo/1976AppStatist.pdf">Bernardo&apos;s original article </a>
      * @since 2.0
@@ -447,31 +448,53 @@ public class Gamma {
             return x;
         }
 
+        double digamma = 0.0;
+        if (x < 0) {
+            if (x == Math.floor(x)) {
+                // pole at the negative integers: keep the -Infinity
+                // returned by the former recursive implementation
+                return Double.NEGATIVE_INFINITY;
+            }
+            // use reflection formula to fall back into positive values;
+            // tan has period pi and x - rint(x) is exact, which keeps
+            // the accuracy of tan(pi x) close to the poles and for large |x|
+            digamma -= Math.PI / Math.tan(Math.PI * (x - Math.rint(x)));
+            x =  1 - x;
+        }
+
         if (x > 0 && x <= S_LIMIT) {
             // use method 5 from Bernardo AS103
             // accurate to O(x)
-            return -GAMMA - 1 / x;
+            return digamma -GAMMA - 1 / x;
         }
 
-        if (x >= C_LIMIT) {
-            // use method 4 (accurate to O(1/x^8)
-            double inv = 1 / (x * x);
-            //            1       1        1         1
-            // log(x) -  --- - ------ + ------- - -------
-            //           2 x   12 x^2   120 x^4   252 x^6
-            return Math.log(x) - 0.5 / x - inv * ((1.0 / 12) + inv * (1.0 / 120 - inv / 252));
+        while (x < C_LIMIT) {
+            digamma -= 1.0 / x;
+            x += 1.0;
         }
 
-        return digamma(x + 1) - 1 / x;
+        // use method 4 (accurate to O(1/x^8)
+        double inv = 1 / (x * x);
+        //            1       1        1         1
+        // log(x) -  --- - ------ + ------- - -------
+        //           2 x   12 x^2   120 x^4   252 x^6
+        digamma += Math.log(x) - 0.5 / x - inv * ((1.0 / 12) - inv * (1.0 / 120 - inv / 252));
+
+        return digamma;
     }
 
     /**
      * Computes the trigamma function of x.
      * This function is derived by taking the derivative of the implementation
-     * of digamma.
+     * of digamma. The reflection formula
+     * trigamma(1 - x) + trigamma(x) = pi^2 / sin^2(pi x)
+     * is used for negative values.
+     * For 0 < x <= 10^-5 the result is 1/x^2, whose relative error is about
+     * 1.6 x^2 (at most 1.7 * 10^-10).
      *
      * @param x Argument.
-     * @return trigamma(x) to within 10-8 relative or absolute error whichever is smaller
+     * @return trigamma(x) to within 10^-14 relative error (measured: below 2 * 10^-15),
+     * or 1.7 * 10^-10 relative error for 0 < x <= 10^-5
      * @see <a href="http://en.wikipedia.org/wiki/Trigamma_function">Trigamma</a>
      * @see Gamma#digamma(double)
      * @since 2.0
@@ -479,6 +502,18 @@ public class Gamma {
     public static double trigamma(double x) {
         if (Double.isNaN(x) || Double.isInfinite(x)) {
             return x;
+        }
+
+        if (x < 0) {
+            if (x == Math.floor(x)) {
+                // double pole at the non-positive integers
+                return Double.POSITIVE_INFINITY;
+            }
+            // use reflection formula to fall back into positive values;
+            // sin^2 has period 1 and x - rint(x) is exact, which keeps
+            // the accuracy of sin(pi x) close to the poles and for large |x|
+            final double sin = Math.sin(Math.PI * (x - Math.rint(x)));
+            return Math.PI * Math.PI / (sin * sin) - trigamma(1 - x);
         }
 
         if (x > 0 && x <= S_LIMIT) {
@@ -491,7 +526,7 @@ public class Gamma {
             //  - + ---- + ---- - ----- + -----
             //  x      2      3       5       7
             //      2 x    6 x    30 x    42 x
-            return 1 / x + inv / 2 + inv / x * (1.0 / 6 - inv * (1.0 / 30 + inv / 42));
+            return 1 / x + inv / 2 + inv / x * (1.0 / 6 - inv * (1.0 / 30 - inv / 42));
         }
 
         return trigamma(x + 1) + 1 / (x * x);

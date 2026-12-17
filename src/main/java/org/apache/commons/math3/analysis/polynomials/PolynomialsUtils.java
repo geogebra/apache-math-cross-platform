@@ -220,22 +220,28 @@ public class PolynomialsUtils {
         // select the appropriate list
         final JacobiKey key = new JacobiKey(v, w);
 
-        if (!JACOBI_COEFFICIENTS.containsKey(key)) {
+        final List<BigFraction> coefficients;
+        synchronized (JACOBI_COEFFICIENTS) {
+            List<BigFraction> list = JACOBI_COEFFICIENTS.get(key);
+            if (list == null) {
 
-            // allocate a new list for v, w
-            final List<BigFraction> list = new ArrayList<BigFraction>();
-            JACOBI_COEFFICIENTS.put(key, list);
+                // allocate a new list for v, w
+                list = new ArrayList<BigFraction>();
 
-            // Pv,w,0(x) = 1;
-            list.add(BigFraction.ONE);
+                // Pv,w,0(x) = 1;
+                list.add(BigFraction.ONE);
 
-            // P1(x) = (v - w) / 2 + (2 + v + w) * X / 2
-            list.add(new BigFraction(v - w, 2));
-            list.add(new BigFraction(2 + v + w, 2));
+                // P1(x) = (v - w) / 2 + (2 + v + w) * X / 2
+                list.add(new BigFraction(v - w, 2));
+                list.add(new BigFraction(2 + v + w, 2));
 
+                // publish the list only once it has been seeded
+                JACOBI_COEFFICIENTS.put(key, list);
+            }
+            coefficients = list;
         }
 
-        return buildPolynomial(degree, JACOBI_COEFFICIENTS.get(key),
+        return buildPolynomial(degree, coefficients,
                                new RecurrenceCoefficientsGenerator() {
             /** {@inheritDoc} */
             public BigFraction[] generate(int k) {
@@ -356,26 +362,27 @@ public class PolynomialsUtils {
     private static PolynomialFunction buildPolynomial(final int degree,
                                                       final List<BigFraction> coefficients,
                                                       final RecurrenceCoefficientsGenerator generator) {
+        final double[] a;
         synchronized (coefficients) {
             final int maxDegree = (int) Math.floor(Math.sqrt(2 * coefficients.size())) - 1;
             if (degree > maxDegree) {
                 computeUpToDegree(degree, maxDegree, generator, coefficients);
             }
-        }
 
-        // coefficient  for polynomial 0 is  l [0]
-        // coefficients for polynomial 1 are l [1] ... l [2] (degrees 0 ... 1)
-        // coefficients for polynomial 2 are l [3] ... l [5] (degrees 0 ... 2)
-        // coefficients for polynomial 3 are l [6] ... l [9] (degrees 0 ... 3)
-        // coefficients for polynomial 4 are l[10] ... l[14] (degrees 0 ... 4)
-        // coefficients for polynomial 5 are l[15] ... l[20] (degrees 0 ... 5)
-        // coefficients for polynomial 6 are l[21] ... l[27] (degrees 0 ... 6)
-        // ...
-        final int start = degree * (degree + 1) / 2;
+            // coefficient  for polynomial 0 is  l [0]
+            // coefficients for polynomial 1 are l [1] ... l [2] (degrees 0 ... 1)
+            // coefficients for polynomial 2 are l [3] ... l [5] (degrees 0 ... 2)
+            // coefficients for polynomial 3 are l [6] ... l [9] (degrees 0 ... 3)
+            // coefficients for polynomial 4 are l[10] ... l[14] (degrees 0 ... 4)
+            // coefficients for polynomial 5 are l[15] ... l[20] (degrees 0 ... 5)
+            // coefficients for polynomial 6 are l[21] ... l[27] (degrees 0 ... 6)
+            // ...
+            final int start = degree * (degree + 1) / 2;
 
-        final double[] a = new double[degree + 1];
-        for (int i = 0; i <= degree; ++i) {
-            a[i] = coefficients.get(start + i).doubleValue();
+            a = new double[degree + 1];
+            for (int i = 0; i <= degree; ++i) {
+                a[i] = coefficients.get(start + i).doubleValue();
+            }
         }
 
         // build the polynomial

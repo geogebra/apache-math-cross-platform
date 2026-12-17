@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.apache.commons.math3.exception.DimensionMismatchException;
 import org.apache.commons.math3.linear.Array2DRowRealMatrix;
 import org.apache.commons.math3.linear.RealVector;
 import org.apache.commons.math3.optim.PointValuePair;
@@ -64,6 +65,23 @@ class SimplexTableau implements Serializable {
     /** Serializable version identifier. */
     private static final long serialVersionUID = -1369660067587938365L;
 
+    /** bit mask for IEEE double exponent **/
+    private static final long EXPN = 0x7ff0000000000000L;
+    /** bit mask for IEEE double mantissa and sign **/
+    private static final long FRAC = 0x800fffffffffffffL;
+    /** max IEEE exponent is 2047 **/
+    private static final int MAX_IEEE_EXP = 2047;
+    /** min exponent returned by {@link #exponent(double)}, for {@link Double#MIN_VALUE} (2^-1074) **/
+    private static final int MIN_IEEE_EXP = -51;
+    /** IEEE exponent is kept in an offset form, 1023 is zero **/
+    private static final int OFFSET_IEEE_EXP = 1023;
+    /** double exponent shift per IEEE standard **/
+    private static final int IEEE_EXPONENT_SHIFT = 52;
+    /** smallest exponent of a normal double **/
+    private static final int MIN_NORMAL_EXP = -1022;
+    /** largest exponent of a finite double **/
+    private static final int MAX_NORMAL_EXP = 1023;
+
     /** Linear objective function. */
     private final LinearObjectiveFunction f;
 
@@ -100,6 +118,9 @@ class SimplexTableau implements Serializable {
     /** Maps rows to their corresponding basic variables. */
     private int[] basicRows;
 
+    /** changes in floating point exponent to scale the input */
+    private int[] variableExpChange;
+
     /**
      * Builds a tableau for a linear problem.
      *
@@ -109,6 +130,8 @@ class SimplexTableau implements Serializable {
      * or {@link GoalType#MINIMIZE}.
      * @param restrictToNonNegative Whether to restrict the variables to non-negative values.
      * @param epsilon Amount of error to accept when checking for optimality.
+     * @throws DimensionMismatchException if the dimension of the constraints does not match the
+     *   dimension of the objective function
      */
     SimplexTableau(final LinearObjectiveFunction f,
                    final Collection<LinearConstraint> constraints,
@@ -126,13 +149,16 @@ class SimplexTableau implements Serializable {
      * @param restrictToNonNegative whether to restrict the variables to non-negative values
      * @param epsilon amount of error to accept when checking for optimality
      * @param maxUlps amount of error to accept in floating point comparisons
+     * @throws DimensionMismatchException if the dimension of the constraints does not match the
+     *   dimension of the objective function
      */
     SimplexTableau(final LinearObjectiveFunction f,
                    final Collection<LinearConstraint> constraints,
                    final GoalType goalType,
                    final boolean restrictToNonNegative,
                    final double epsilon,
-                   final int maxUlps) {
+                   final int maxUlps) throws DimensionMismatchException {
+        checkDimensions(f, constraints);
         this.f                      = f;
         this.constraints            = normalizeConstraints(constraints);
         this.restrictToNonNegative  = restrictToNonNegative;
@@ -150,6 +176,23 @@ class SimplexTableau implements Serializable {
         initializeColumnLabels();
     }
 
+    /**
+     * Checks that the dimensions of the objective function and the constraints match.
+     * @param f the objective function
+     * @param constraints the set of constraints
+     * @throws DimensionMismatchException if the constraint dimensions do not match with the
+     *   dimension of the objective function
+     */
+    private void checkDimensions(final LinearObjectiveFunction f,
+                                 final Collection<LinearConstraint> constraints) {
+        final int dimension = f.getCoefficients().getDimension();
+        for (final LinearConstraint constraint : constraints) {
+            final int constraintDimension = constraint.getCoefficients().getDimension();
+            if (constraintDimension != dimension) {
+                throw new DimensionMismatchException(constraintDimension, dimension);
+            }
+        }
+    }
     /**
      * Initialize the labels for the columns.
      */
@@ -193,33 +236,50 @@ class SimplexTableau implements Serializable {
 
         int zIndex = (getNumObjectiveFunctions() == 1) ? 0 : 1;
         matrix.setEntry(zIndex, zIndex, maximize ? 1 : -1);
+
+        double[][] scaled = new double[constraints.size() + 1][];
+
         RealVector objectiveCoefficients = maximize ? f.getCoefficients().mapMultiply(-1) : f.getCoefficients();
-        copyArray(objectiveCoefficients.toArray(), matrix.getDataRef()[zIndex]);
-        matrix.setEntry(zIndex, width - 1, maximize ? f.getConstantTerm() : -1 * f.getConstantTerm());
+        scaled[0] = objectiveCoefficients.toArray();
+        double[] scaledRhs = new double[constraints.size() + 1];
+        double value = maximize ? f.getConstantTerm() : -1 * f.getConstantTerm();
+        scaledRhs[0] = value;
+
+        for (int i = 0; i < constraints.size(); i++) {
+            LinearConstraint constraint = constraints.get(i);
+            scaled[i + 1] = constraint.getCoefficients().toArray();
+            scaledRhs[i + 1] = constraint.getValue();
+        }
+        variableExpChange = new int[scaled[0].length];
+
+        scale(scaled, scaledRhs);
+
+        copyArray(scaled[0], matrix.getDataRef()[zIndex]);
+        matrix.setEntry(zIndex, width - 1, scaledRhs[0]);
 
         if (!restrictToNonNegative) {
             matrix.setEntry(zIndex, getSlackVariableOffset() - 1,
-                            getInvertedCoefficientSum(objectiveCoefficients));
+                            getInvertedCoefficientSum(scaled[0]));
         }
 
         // initialize the constraint rows
         int slackVar = 0;
         int artificialVar = 0;
         for (int i = 0; i < constraints.size(); i++) {
-            LinearConstraint constraint = constraints.get(i);
-            int row = getNumObjectiveFunctions() + i;
+            final LinearConstraint constraint = constraints.get(i);
+            final int row = getNumObjectiveFunctions() + i;
 
             // decision variable coefficients
-            copyArray(constraint.getCoefficients().toArray(), matrix.getDataRef()[row]);
+            copyArray(scaled[i + 1], matrix.getDataRef()[row]);
 
             // x-
             if (!restrictToNonNegative) {
                 matrix.setEntry(row, getSlackVariableOffset() - 1,
-                                getInvertedCoefficientSum(constraint.getCoefficients()));
+                                getInvertedCoefficientSum(scaled[i + 1]));
             }
 
             // RHS
-            matrix.setEntry(row, width - 1, constraint.getValue());
+            matrix.setEntry(row, width - 1, scaledRhs[i + 1]);
 
             // slack variables
             if (constraint.getRelationship() == Relationship.LEQ) {
@@ -238,6 +298,193 @@ class SimplexTableau implements Serializable {
         }
 
         return matrix;
+    }
+
+    /** We scale the constants in the equations and objective, which means we try
+     * to get the IEEE double exponent as close to zero (1023) as possible, which makes the
+     * constants closer to 1.
+     * We use exponent shifts instead of division because that introduces no bit errors.
+     *
+     * @param scaled coefficients before scaling
+     * @param scaledRhs right hand side before scaling
+     */
+    private void scale(double[][] scaled, double[] scaledRhs) {
+        /*
+            first transform across:
+            c0 x0 + c1 x1 + ... + cn xn = vn ==> (2^expChange) * (c0 x0 + c1 x1 + ... + cn xn = vn)
+
+            expChange will be negative if the constants are larger than 1,
+            it'll be positive if the constants are less than 1.
+        */
+        for (int i = 0; i < scaled.length; i++) {
+            int minExp = MAX_IEEE_EXP + 1;
+            int maxExp = MIN_IEEE_EXP - 1;
+            for (double d: scaled[i]) {
+                if (d != 0) {
+                    int e = exponent(d);
+                    if (e < minExp) {
+                        minExp = e;
+                    }
+                    if (e > maxExp) {
+                        maxExp = e;
+                    }
+                }
+            }
+            if (scaledRhs[i] != 0) {
+                final int e = exponent(scaledRhs[i]);
+                if (e < minExp) {
+                    minExp = e;
+                }
+                if (e > maxExp) {
+                    maxExp = e;
+                }
+            }
+            final int expChange = computeExpChange(minExp, maxExp);
+            if (expChange != 0) {
+                scaledRhs[i] = updateExponent(scaledRhs[i], expChange);
+                updateExponent(scaled[i], expChange);
+            }
+        }
+
+        /*
+            second, transform down the columns. this is like defining a new variable for that column
+            that is yi = xi * (2^expChange)
+            After solving for yi, we compute xi by shifting again. See getSolution()
+         */
+        for (int i = 0; i < variableExpChange.length; i++) {
+            int minExp = MAX_IEEE_EXP + 1;
+            int maxExp = MIN_IEEE_EXP - 1;
+
+            for (double[] coefficients : scaled) {
+                final double d = coefficients[i];
+                if (d != 0) {
+                    int e = exponent(d);
+                    if (e < minExp) {
+                        minExp = e;
+                    }
+                    if (e > maxExp) {
+                        maxExp = e;
+                    }
+                }
+            }
+            final int expChange = computeExpChange(minExp, maxExp);
+            variableExpChange[i] = expChange;
+            if (expChange != 0) {
+                for (double[] coefficients : scaled) {
+                     coefficients[i] = updateExponent(coefficients[i], expChange);
+                }
+            }
+        }
+    }
+
+    /**
+     * Given the minimum and maximum value of the exponent of two {@code double}
+     * values, pick a change in exponent to bring those values closer to 1.
+     *
+     * @param minExp Smallest exponent.
+     * @param maxExp Largest exponent.
+     * @return the new exponent.
+     */
+    private int computeExpChange(int minExp, int maxExp) {
+        int expChange = 0;
+        if (minExp <= MAX_IEEE_EXP &&
+            minExp > OFFSET_IEEE_EXP) {
+            expChange = OFFSET_IEEE_EXP - minExp;
+        } else if (maxExp >= MIN_IEEE_EXP &&
+                   maxExp < OFFSET_IEEE_EXP) {
+            expChange = OFFSET_IEEE_EXP - maxExp;
+        }
+        return expChange;
+    }
+
+    /**
+     * Changes the exponent of every member of the array by the given amount.
+     *
+     * @param dar array of doubles to change
+     * @param exp exponent value to change
+     */
+    private static void updateExponent(double[] dar, int exp) {
+        for (int i = 0; i < dar.length; i++) {
+            dar[i] = updateExponent(dar[i], exp);
+        }
+    }
+
+    /**
+     * Extract the exponent of a {@code double}.
+     *
+     * @param d value to extract the exponent from
+     * @return the IEEE exponent in the EXPN bits, as an integer; for a subnormal
+     * number, the biased exponent of its leading bit (between {@link #MIN_IEEE_EXP} and 0)
+     */
+    private static int exponent(double d) {
+        final long bits = Double.doubleToLongBits(d);
+        final int e = (int) ((bits & EXPN) >>> IEEE_EXPONENT_SHIFT);
+        if (e == 0 && d != 0) {
+            // subnormal: the multiplication by 2^54 is exact and gives a normal number
+            return exponent(d * powerOfTwo(54)) - 54;
+        }
+        return e;
+    }
+
+    /**
+     * Changes the exponent of a number by the given amount.
+     *
+     * @param d value to change
+     * @param exp exponent to add to the existing exponent (may be negative)
+     * @return d * 2^exp: for a normal d and a normal result, a double with the same
+     * sign/mantissa bits as d, but exponent changed by exp
+     */
+    private static double updateExponent(double d, int exp) {
+        if (d == 0 ||
+            exp == 0) {
+            return d;
+        }
+        final long bits = Double.doubleToLongBits(d);
+        final long e = (bits & EXPN) >>> IEEE_EXPONENT_SHIFT;
+        final long newE = e + exp;
+        if (e == 0 || e == MAX_IEEE_EXP || newE <= 0 || newE >= MAX_IEEE_EXP) {
+            // subnormal, infinite or NaN input, or result outside the normal range:
+            // setting the exponent bits would not multiply by 2^exp
+            return multiplyByPowerOfTwo(d, exp);
+        }
+        return Double.longBitsToDouble((bits & FRAC) | (newE << IEEE_EXPONENT_SHIFT));
+    }
+
+    /**
+     * Computes d * 2^exp, correctly rounded, using only multiplications by normal
+     * powers of two ({@code Math.scalb} is not exact for large |exp| on every platform).
+     *
+     * @param d value to scale
+     * @param exp exponent of the scale factor (may be negative)
+     * @return d * 2^exp, rounded if the result is subnormal, infinite on overflow
+     */
+    private static double multiplyByPowerOfTwo(double d, int exp) {
+        // |d| is in [2^-1074, 2^1024): scaling by 2^2100 always overflows, by 2^-2100 always underflows
+        int k = Math.max(-2100, Math.min(2100, exp));
+        double r = d;
+        // scaling up is exact until it overflows
+        while (k > MAX_NORMAL_EXP) {
+            r *= powerOfTwo(MAX_NORMAL_EXP);
+            k -= MAX_NORMAL_EXP;
+        }
+        // scaling down is exact while the result is normal; the last factor is at most 2^-1022
+        // when splitting, so if an intermediate result is subnormal the final result is zero
+        while (k < MIN_NORMAL_EXP) {
+            final int step = Math.max(k - MIN_NORMAL_EXP, MIN_NORMAL_EXP);
+            r *= powerOfTwo(step);
+            k -= step;
+        }
+        return r * powerOfTwo(k);
+    }
+
+    /**
+     * Builds an exact power of two in the normal range.
+     *
+     * @param exp exponent, between {@link #MIN_NORMAL_EXP} and {@link #MAX_NORMAL_EXP}
+     * @return 2^exp
+     */
+    private static double powerOfTwo(int exp) {
+        return Double.longBitsToDouble(((long) (exp + OFFSET_IEEE_EXP)) << IEEE_EXPONENT_SHIFT);
     }
 
     /**
@@ -297,8 +544,17 @@ class SimplexTableau implements Serializable {
      * @return the -1 times the sum of all coefficients in the given array.
      */
     protected static double getInvertedCoefficientSum(final RealVector coefficients) {
+        return getInvertedCoefficientSum(coefficients.toArray());
+    }
+
+    /**
+     * Get the -1 times the sum of all coefficients in the given array.
+     * @param coefficients coefficients to sum
+     * @return the -1 times the sum of all coefficients in the given array.
+     */
+    private static double getInvertedCoefficientSum(final double[] coefficients) {
         double sum = 0;
-        for (double coefficient : coefficients.toArray()) {
+        for (double coefficient : coefficients) {
             sum -= coefficient;
         }
         return sum;
@@ -467,6 +723,7 @@ class SimplexTableau implements Serializable {
                     (basicRow == null ? 0 : getEntry(basicRow, getRhsOffset())) -
                     (restrictToNonNegative ? 0 : mostNegative);
             }
+            coefficients[i] = updateExponent(coefficients[i], variableExpChange[i]);
         }
         return new PointValuePair(coefficients, f.value(coefficients));
     }

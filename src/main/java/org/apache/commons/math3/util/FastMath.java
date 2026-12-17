@@ -67,6 +67,13 @@ public class FastMath {
     private static final double F_5_6 = 5d / 6d;
     /** Constant: {@value}. */
     private static final double F_1_2 = 1d / 2d;
+    /** Threshold used in the inverse hyperbolic sine/cosine where
+     * {@code |a| = sqrt(a * a +/- 1}. 1 cannot be added to or subtracted from the square. */
+    private static final double SQUARE_PM_1 = 0x1p27;
+    /** 2^1023. Threshold where a double cannot be multiplied by 2. */
+    private static final double TWO_POW_1023 = 0x1p1023;
+    /** log(2). */
+    private static final double LN_2 = 0.6931471805599453;
 
 
     /**
@@ -79,7 +86,18 @@ public class FastMath {
      * @return inverse hyperbolic cosine of a
      */
     public static double acosh(final double a) {
-        return Math.log(a + Math.sqrt(a * a - 1));
+        if (a < 1.0) {
+            // a + sqrt(a * a - 1) < 0 : result is a complex number
+            return Double.NaN;
+        }
+        // Detect a = sqrt(a * a - 1) when 1 cannot be subtracted
+        if (a < SQUARE_PM_1) {
+            return Math.log(a + Math.sqrt(a * a - 1));
+        } else if (a < TWO_POW_1023) {
+            return Math.log(2 * a);
+        } else {
+            return Math.log(a) + LN_2;
+        }
     }
 
     /** Compute the inverse hyperbolic sine of a number.
@@ -95,7 +113,14 @@ public class FastMath {
 
         double absAsinh;
         if (a > 0.167) {
-            absAsinh = Math.log(Math.sqrt(a * a + 1) + a);
+            // Detect a = sqrt(a * a + 1) when 1 cannot be added
+            if (a < SQUARE_PM_1) {
+                absAsinh = Math.log(a + Math.sqrt(a * a + 1));
+            } else if (a < TWO_POW_1023) {
+                absAsinh = Math.log(2 * a);
+            } else {
+                absAsinh = Math.log(a) + LN_2;
+            }
         } else {
             final double a2 = a * a;
             if (a > 0.097) {

@@ -17,10 +17,12 @@
 package org.apache.commons.math3.distribution;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.TreeMap;
 
 import org.apache.commons.math3.exception.DimensionMismatchException;
 import org.apache.commons.math3.exception.MathArithmeticException;
@@ -99,8 +101,14 @@ public class EnumeratedRealDistribution extends AbstractRealDistribution {
                NotFiniteNumberException, NotANumberException {
         super(rng);
 
-        innerDistribution = new EnumeratedDistribution<Double>(
-                rng, createDistribution(singletons, probabilities));
+        final List<Pair<Double, Double>> samples = createDistribution(singletons, probabilities);
+        Collections.sort(samples, new Comparator<Pair<Double, Double>>() {
+            /** {@inheritDoc} */
+            public int compare(Pair<Double, Double> a, Pair<Double, Double> b) {
+                return Double.compare(a.getKey(), b.getKey());
+            }
+        });
+        innerDistribution = new EnumeratedDistribution<Double>(rng, samples);
     }
 
     /**
@@ -113,7 +121,7 @@ public class EnumeratedRealDistribution extends AbstractRealDistribution {
      */
     public EnumeratedRealDistribution(final RandomGenerator rng, final double[] data) {
         super(rng);
-        final Map<Double, Integer> dataMap = new HashMap<Double, Integer>();
+        final Map<Double, Integer> dataMap = new TreeMap<Double, Integer>();
         for (double value : data) {
             Integer count = dataMap.get(value);
             if (count == null) {

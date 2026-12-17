@@ -29,7 +29,6 @@ import org.apache.commons.math3.random.Well1024a;
 import org.apache.commons.math3.util.ArithmeticUtils;
 import org.apache.commons.math3.util.CombinatoricsUtils;
 import org.apache.commons.math3.util.FastMath;
-import org.junit.Ignore;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -712,7 +711,6 @@ public class DerivativeStructureTest extends ExtendedFieldElementAbstractTest<De
                                                                       new DerivativeStructure(2, 5, 0, Double.POSITIVE_INFINITY)).getValue()));
     }
 
-    @Ignore("FORK BUG: GWTMath.IEEEremainder is wrong for negative operands and halfway cases (e.g. -1 rem 3 gives 1, 5 rem -3 gives 5)")
     @Test
     public void testPrimitiveRemainder() {
         double epsilon = 1.0e-15;
@@ -735,7 +733,6 @@ public class DerivativeStructureTest extends ExtendedFieldElementAbstractTest<De
         }
     }
 
-    @Ignore("FORK BUG: GWTMath.IEEEremainder is wrong for negative operands and halfway cases (e.g. -1 rem 3 gives 1, 5 rem -3 gives 5)")
     @Test
     public void testRemainder() {
         double epsilon = 2.0e-15;

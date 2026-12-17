@@ -20,7 +20,6 @@ import org.apache.commons.math3.random.RandomGenerator;
 import org.apache.commons.math3.random.Well1024a;
 import org.apache.commons.math3.util.FastMath;
 import org.apache.commons.math3.util.MathArrays;
-import org.junit.Ignore;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -109,7 +108,6 @@ public abstract class ExtendedFieldElementAbstractTest<T extends RealFieldElemen
         }
     }
 
-    @Ignore("FORK BUG: GWTMath.IEEEremainder is wrong for negative operands and halfway cases (e.g. -1 rem 3 gives 1, 5 rem -3 gives 5)")
     @Test
     public void testRemainderField() {
         for (double x = -3; x < 3; x += 0.2) {
@@ -119,7 +117,6 @@ public abstract class ExtendedFieldElementAbstractTest<T extends RealFieldElemen
         }
     }
 
-    @Ignore("FORK BUG: GWTMath.IEEEremainder is wrong for negative operands and halfway cases (e.g. -1 rem 3 gives 1, 5 rem -3 gives 5)")
     @Test
     public void testRemainderDouble() {
         for (double x = -3; x < 3; x += 0.2) {

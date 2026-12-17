@@ -24,7 +24,6 @@ import org.apache.commons.math3.TestUtils;
 import org.apache.commons.math3.analysis.polynomials.PolynomialFunction;
 import org.apache.commons.math3.random.Well1024a;
 import org.apache.commons.math3.util.FastMath;
-import org.junit.Ignore;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -493,7 +492,6 @@ public class SparseGradientTest extends ExtendedFieldElementAbstractTest<SparseG
                                                                       SparseGradient.createVariable(0, Double.POSITIVE_INFINITY)).getValue()));
     }
 
-    @Ignore("FORK BUG: GWTMath.IEEEremainder is wrong for negative operands and halfway cases (e.g. -1 rem 3 gives 1, 5 rem -3 gives 5)")
     @Test
     public void testPrimitiveRemainder() {
         for (double x = -1.7; x < 2; x += 0.2) {
@@ -507,7 +505,6 @@ public class SparseGradientTest extends ExtendedFieldElementAbstractTest<SparseG
         }
     }
 
-    @Ignore("FORK BUG: GWTMath.IEEEremainder is wrong for negative operands and halfway cases (e.g. -1 rem 3 gives 1, 5 rem -3 gives 5)")
     @Test
     public void testRemainder() {
         for (double x = -1.7; x < 2; x += 0.2) {

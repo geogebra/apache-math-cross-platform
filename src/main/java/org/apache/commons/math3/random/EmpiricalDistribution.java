@@ -830,14 +830,16 @@ public class EmpiricalDistribution extends AbstractRealDistribution {
 
     /**
      * The within-bin smoothing kernel. Returns a Gaussian distribution
-     * parameterized by {@code bStats}, unless the bin contains only one
-     * observation, in which case a constant distribution is returned.
+     * parameterized by {@code bStats}, unless the bin contains less than
+     * four observations or its values have zero variance, in which case a
+     * constant distribution is returned.
      *
      * @param bStats summary statistics for the bin
      * @return within-bin kernel parameterized by bStats
      */
     protected RealDistribution getKernel(SummaryStatistics bStats) {
-        if (bStats.getN() == 1 || bStats.getVariance() == 0) {
+        if (bStats.getN() <= 3 ||
+            bStats.getVariance() == 0) {
             return new ConstantRealDistribution(bStats.getMean());
         } else {
             return new NormalDistribution(randomData.getRandomGenerator(),

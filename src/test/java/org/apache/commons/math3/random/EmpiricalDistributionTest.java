@@ -29,6 +29,7 @@ import org.apache.commons.math3.analysis.UnivariateFunction;
 import org.apache.commons.math3.analysis.integration.BaseAbstractUnivariateIntegrator;
 import org.apache.commons.math3.analysis.integration.IterativeLegendreGaussIntegrator;
 import org.apache.commons.math3.distribution.ConstantRealDistribution;
+import org.apache.commons.math3.distribution.ExponentialDistribution;
 import org.apache.commons.math3.distribution.NormalDistribution;
 import org.apache.commons.math3.distribution.RealDistribution;
 import org.apache.commons.math3.distribution.RealDistributionAbstractTest;
@@ -532,6 +533,216 @@ public final class EmpiricalDistributionTest extends RealDistributionAbstractTes
         Assert.assertEquals(6.0, dist.inverseCumulativeProbability(0.4), tol);
         Assert.assertEquals(8.0, dist.inverseCumulativeProbability(0.5), tol);
         Assert.assertEquals(9.0, dist.inverseCumulativeProbability(0.6), tol);
+    }
+
+    @Test
+    public void testMath1431() {
+        final RandomGenerator rng = new Well19937c(1000);
+        // Upstream samples ExponentialDistribution(0.05) (mean 0.05) through Commons RNG,
+        // so most of the points below fall beyond the data, in empty bins.
+        final ExponentialDistribution exponentialDistribution =
+            new ExponentialDistribution(rng, 0.05);
+        final double[] empiricalDataPoints = new double[3000];
+        for (int i = 0; i < empiricalDataPoints.length; i++) {
+            empiricalDataPoints[i] = exponentialDistribution.sample();
+        }
+
+        final EmpiricalDistribution testDistribution = new EmpiricalDistribution(100);
+        testDistribution.load(empiricalDataPoints);
+
+        for (int i = 0; i < 1000; i++) {
+            final double point = rng.nextDouble();
+            final double cdf = testDistribution.cumulativeProbability(point);
+            Assert.assertFalse("point: " + point, Double.isNaN(cdf));
+        }
+    }
+
+    @Test
+    public void testMath1462() {
+        final double[] data = {
+            6464.0205, 6449.1328, 6489.4569, 6497.5533, 6251.6487,
+            6252.6513, 6339.7883, 6356.2622, 6222.1251, 6157.3813,
+            6242.4741, 6332.5347, 6468.0633, 6471.2319, 6473.9929,
+            6589.1322, 6511.2191, 6339.4349, 6307.7735, 6288.0915,
+            6354.0572, 6385.8283, 6325.3756, 6433.1699, 6433.6507,
+            6424.6806, 6380.5268, 6407.6705, 6241.2198, 6230.3681,
+            6367.5943, 6358.4817, 6272.8039, 6269.0211, 6312.9027,
+            6349.5926, 6404.0775, 6326.986, 6283.8685, 6309.9021,
+            6336.8554, 6389.1598, 6281.0372, 6304.8852, 6359.2651,
+            6426.519, 6400.3926, 6440.6798, 6292.5812, 6398.4911,
+            6307.0002, 6284.2111, 6271.371, 6368.6377, 6323.3372,
+            6276.2155, 6335.0117, 6319.2466, 6252.9969, 6445.2074,
+            6461.3944, 6384.1345
+        };
+
+        final EmpiricalDistribution ed = new EmpiricalDistribution(data.length / 10);
+        ed.load(data);
+
+        double v;
+        double p;
+
+        p = 0.49999;
+        v = ed.inverseCumulativeProbability(p);
+        Assert.assertTrue("p=" + p + " => v=" + v, v < 6344);
+
+        p = 0.5;
+        v = ed.inverseCumulativeProbability(p);
+        Assert.assertTrue("p=" + p + " => v=" + v, v < 7000);
+
+        p = 0.51111;
+        v = ed.inverseCumulativeProbability(p);
+        Assert.assertTrue("p=" + p + " => v=" + v, v < 6350);
+    }
+
+    @Test
+    public void testMath1462InfiniteQuantile() {
+        final double[] data = {
+            18054, 17548, 17350, 17860, 17827, 17653, 18113, 18405, 17746,
+            17647, 18160, 17955, 17705, 17890, 17974, 17857, 13287, 18645,
+            17775, 17730, 17996, 18263, 17861, 17161, 17717, 18134, 18669,
+            18340, 17221, 18292, 18146, 17520, 18207, 17829, 18206, 13301,
+            18257, 17626, 18358, 18340, 18320, 17852, 17804, 17577, 17718,
+            18099, 13395, 17763, 17911, 17978, 12935, 17519, 17550, 18728,
+            18518, 17698, 18739, 18553, 17982, 18113, 17974, 17961, 17645,
+            17867, 17890, 17498, 18718, 18191, 18177, 17923, 18164, 18155,
+            6212, 5961, 711
+        };
+
+        final double p = 0.32;
+        for (int i = 745; i <= 1100; i++) {
+            final EmpiricalDistribution ed = new EmpiricalDistribution(i);
+            ed.load(data);
+            final double v = ed.inverseCumulativeProbability(p);
+
+            Assert.assertFalse("p=" + p + " => v=" + v, Double.isNaN(v) || Double.isInfinite(v));
+        }
+    }
+
+    // MATH-1531
+    public void testMath1531() {
+        final EmpiricalDistribution inputDistribution = new EmpiricalDistribution(120);
+        inputDistribution.load(new double[] {
+                50.993456376721454,
+                49.455345691918055,
+                49.527276095295804,
+                50.017183448668845,
+                49.10508147470046,
+                49.813998274118696,
+                50.87195348756139,
+                50.419474110037,
+                50.63614906979689,
+                49.49694777179407,
+                50.71799078406067,
+                50.03192853759164,
+                49.915092423165994,
+                49.56895392597687,
+                51.034638001064934,
+                50.681227971275945,
+                50.43749845081759,
+                49.86513120270245,
+                50.21475262482965,
+                49.99202971042547,
+                50.02382189838519,
+                49.386888585302884,
+                49.45585010202781,
+                49.988009479855435,
+                49.8136712206123,
+                49.6715197127997,
+                50.1981278397565,
+                49.842297508010276,
+                49.62491227740015,
+                50.05101916097176,
+                48.834912763303926,
+                49.806787657848574,
+                49.478236106374695,
+                49.56648347371614,
+                49.95069238081982,
+                49.71845132077346,
+                50.6097468705947,
+                49.80724637775541,
+                49.90448813086025,
+                49.39641861662603,
+                50.434295712893714,
+                49.227176959566734,
+                49.541126466050905,
+                49.03416593170446,
+                49.11584328494423,
+                49.61387482435674,
+                49.92877857995328,
+                50.70638552955101,
+                50.60078208448842,
+                49.39326233277838,
+                49.21488424364095,
+                49.69503351015096,
+                50.13733214001718,
+                50.22084761458942,
+                51.09804435604931,
+                49.18559131120419,
+                49.52286371605357,
+                49.34804374996689,
+                49.6901827776375,
+                50.01316351359638,
+                48.7751460520373,
+                50.12961836291053,
+                49.9978419772511,
+                49.885658399408584,
+                49.673438879979834,
+                49.45565980965606,
+                50.429747484906564,
+                49.40129274804164,
+                50.13034614008073,
+                49.87685735146651,
+                50.12967905393557,
+                50.323560376181696,
+                49.83519233651367,
+                49.37333369733053,
+                49.70074301611427,
+                50.11626105774947,
+                50.28249500380083,
+                50.543354367136466,
+                50.05866241335002,
+                50.39516515672527,
+                49.4838561463057,
+                50.451757089234796,
+                50.31370674203726,
+                49.79063762614284,
+                50.19652349768548,
+                49.75881420748814,
+                49.98371855036422,
+                49.82171344472916,
+                48.810793204162415,
+                49.37040569084592,
+                50.050641186203976,
+                50.48360952263646,
+                50.86666450358076,
+                50.463268776129844,
+                50.137489751888666,
+                50.23823061444118,
+                49.881460479468004,
+                50.641174398764356,
+                49.09314136851421,
+                48.80877928574451,
+                50.46197084844826,
+                49.97691704141741,
+                49.99933997561926,
+                50.25692254481885,
+                49.52973451252715,
+                49.81229858420664,
+                48.996112655915994,
+                48.740531054814674,
+                50.026642633066416,
+                49.98696633604899,
+                49.61307159972952,
+                50.5115278979726,
+                50.75245152442404,
+                50.51807785445929,
+                49.60929671768147,
+                49.1079533564074,
+                49.65347196551866,
+                49.31684818724059,
+                50.4906368627049,
+                50.37483603684714});
+        inputDistribution.inverseCumulativeProbability(0.7166666666666669);
     }
 
 

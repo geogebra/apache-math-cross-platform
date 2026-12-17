@@ -432,7 +432,8 @@ public class Gamma {
      *
      * <p>Some of the constants have been changed to increase accuracy at the moderate expense
      * of run-time.  The result should be accurate to within 10^-8 relative tolerance for
-     * 0 < x < 10^-5 and within 10^-8 absolute tolerance otherwise.</p>
+     * 0 < x < 10^-5 and for negative x close to a pole (where |digamma(x)| is large),
+     * and within 10^-8 absolute tolerance otherwise.</p>
      *
      * @param x Argument.
      * @return digamma(x) to within 10^-8 relative or absolute error whichever is larger.
@@ -452,8 +453,10 @@ public class Gamma {
                 // returned by the former recursive implementation
                 return Double.NEGATIVE_INFINITY;
             }
-            // use reflection formula to fall back into positive values
-            digamma -= Math.PI / Math.tan(Math.PI * x);
+            // use reflection formula to fall back into positive values;
+            // tan has period pi and x - rint(x) is exact, which keeps
+            // the accuracy of tan(pi x) close to the poles and for large |x|
+            digamma -= Math.PI / Math.tan(Math.PI * (x - Math.rint(x)));
             x =  1 - x;
         }
 

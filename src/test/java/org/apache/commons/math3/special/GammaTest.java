@@ -122,12 +122,50 @@ public class GammaTest {
         Assert.assertEquals(7.4549659001166125085, Gamma.digamma(-12345.678), 1e-8);
         Assert.assertEquals(13.795434133400706724, Gamma.digamma(-100000.3), 1e-8);
         Assert.assertEquals(13.815510557964315771, Gamma.digamma(-999999.5), 1e-8);
-        // pi * x loses absolute accuracy for very large |x|
-        Assert.assertEquals(19.259688379548110631, Gamma.digamma(-10000000.25), 1e-7);
+        Assert.assertEquals(19.259688379548110631, Gamma.digamma(-10000000.25), 1e-8);
         // poles at the non-positive integers
         Assert.assertEquals(Double.NEGATIVE_INFINITY, Gamma.digamma(0.0), 0);
         Assert.assertEquals(Double.NEGATIVE_INFINITY, Gamma.digamma(-1.0), 0);
         Assert.assertEquals(Double.NEGATIVE_INFINITY, Gamma.digamma(-1e6), 0);
+    }
+
+    /**
+     * The reflection formula must reduce the argument of the cotangent exactly:
+     * pi * x is rounded at the scale of |x|, which destroyed the distance to the
+     * pole for x close to a negative integer and for large |x|.
+     */
+    @Test
+    public void testDigammaNearNegativePoles() {
+        // reference values computed with mpmath.digamma (50 digits) at the exact double arguments;
+        // the cotangent term is accurate to a few ulps, digamma(1 - x) adds an absolute error of ~3e-9
+        final double[] data = {
+            -1 + 1e-14, -100079991719343.9327712,
+            -1 - 1e-14, 100079991719344.7783399,
+            -3 + 1e-12, -999911107319.0138645696,
+            -3 - 1e-12, 999911107321.5260999064,
+            -50 + 1e-13, -10052677739662.36372461,
+            -50 - 1e-13, 10052677739670.20770396,
+            -10 + 1e-9, -999999914.9078832546166,
+            -10 - 1e-9, 999999919.6113884327501,
+            -20 + 1e-6, -999996.9784448102749159,
+            -1 + 1e-5, -99999.57718967068369036,
+            -5e-6, 199999.4227761103817207,
+            -1e-10, 9999999999.422783970612,
+        };
+        for (int i = 0; i < data.length; i += 2) {
+            checkRelativeError("digamma(" + data[i] + ")", data[i + 1], Gamma.digamma(data[i]), 1e-13);
+        }
+    }
+
+    @Test
+    public void testDigammaVeryLargeNegativeArgs() {
+        // reference values computed with mpmath.digamma (50 digits) at the exact double arguments
+        Assert.assertEquals(16.13818003251001196536, Gamma.digamma(-1e8 + 0.3), 1e-12);
+        Assert.assertEquals(24.48942846233900496975, Gamma.digamma(-1e12 + 0.25), 1e-12);
+        Assert.assertEquals(30.77261376951909144668, Gamma.digamma(-1e12 - 0.25), 1e-12);
+        Assert.assertEquals(31.39718374132089227181, Gamma.digamma(-1e15 + 0.25), 1e-12);
+        Assert.assertEquals(34.53877639491068526027, Gamma.digamma(-1e15 + 0.5), 1e-12);
+        Assert.assertEquals(36.0436533891171560897, Gamma.digamma(-4503599627370495.5), 1e-12);
     }
 
     @Test

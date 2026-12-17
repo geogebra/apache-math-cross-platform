@@ -71,12 +71,16 @@ class SimplexTableau implements Serializable {
     private static final long FRAC = 0x800fffffffffffffL;
     /** max IEEE exponent is 2047 **/
     private static final int MAX_IEEE_EXP = 2047;
-    /** min IEEE exponent is 0 **/
-    private static final int MIN_IEEE_EXP = 0;
+    /** min exponent returned by {@link #exponent(double)}, for {@link Double#MIN_VALUE} (2^-1074) **/
+    private static final int MIN_IEEE_EXP = -51;
     /** IEEE exponent is kept in an offset form, 1023 is zero **/
     private static final int OFFSET_IEEE_EXP = 1023;
     /** double exponent shift per IEEE standard **/
     private static final int IEEE_EXPONENT_SHIFT = 52;
+    /** smallest exponent of a normal double **/
+    private static final int MIN_NORMAL_EXP = -1022;
+    /** largest exponent of a finite double **/
+    private static final int MAX_NORMAL_EXP = 1023;
 
     /** Linear objective function. */
     private final LinearObjectiveFunction f;
@@ -409,11 +413,17 @@ class SimplexTableau implements Serializable {
      * Extract the exponent of a {@code double}.
      *
      * @param d value to extract the exponent from
-     * @return the IEEE exponent in the EXPN bits, as an integer
+     * @return the IEEE exponent in the EXPN bits, as an integer; for a subnormal
+     * number, the biased exponent of its leading bit (between {@link #MIN_IEEE_EXP} and 0)
      */
     private static int exponent(double d) {
         final long bits = Double.doubleToLongBits(d);
-        return (int) ((bits & EXPN) >>> IEEE_EXPONENT_SHIFT);
+        final int e = (int) ((bits & EXPN) >>> IEEE_EXPONENT_SHIFT);
+        if (e == 0 && d != 0) {
+            // subnormal: the multiplication by 2^54 is exact and gives a normal number
+            return exponent(d * powerOfTwo(54)) - 54;
+        }
+        return e;
     }
 
     /**
@@ -421,7 +431,8 @@ class SimplexTableau implements Serializable {
      *
      * @param d value to change
      * @param exp exponent to add to the existing exponent (may be negative)
-     * @return a double with the same sign/mantissa bits as d, but exponent changed by exp
+     * @return d * 2^exp: for a normal d and a normal result, a double with the same
+     * sign/mantissa bits as d, but exponent changed by exp
      */
     private static double updateExponent(double d, int exp) {
         if (d == 0 ||
@@ -429,7 +440,51 @@ class SimplexTableau implements Serializable {
             return d;
         }
         final long bits = Double.doubleToLongBits(d);
-        return Double.longBitsToDouble((bits & FRAC) | ((((bits & EXPN) >>> IEEE_EXPONENT_SHIFT) + exp) << IEEE_EXPONENT_SHIFT));
+        final long e = (bits & EXPN) >>> IEEE_EXPONENT_SHIFT;
+        final long newE = e + exp;
+        if (e == 0 || e == MAX_IEEE_EXP || newE <= 0 || newE >= MAX_IEEE_EXP) {
+            // subnormal, infinite or NaN input, or result outside the normal range:
+            // setting the exponent bits would not multiply by 2^exp
+            return multiplyByPowerOfTwo(d, exp);
+        }
+        return Double.longBitsToDouble((bits & FRAC) | (newE << IEEE_EXPONENT_SHIFT));
+    }
+
+    /**
+     * Computes d * 2^exp, correctly rounded, using only multiplications by normal
+     * powers of two ({@code Math.scalb} is not exact for large |exp| on every platform).
+     *
+     * @param d value to scale
+     * @param exp exponent of the scale factor (may be negative)
+     * @return d * 2^exp, rounded if the result is subnormal, infinite on overflow
+     */
+    private static double multiplyByPowerOfTwo(double d, int exp) {
+        // |d| is in [2^-1074, 2^1024): scaling by 2^2100 always overflows, by 2^-2100 always underflows
+        int k = Math.max(-2100, Math.min(2100, exp));
+        double r = d;
+        // scaling up is exact until it overflows
+        while (k > MAX_NORMAL_EXP) {
+            r *= powerOfTwo(MAX_NORMAL_EXP);
+            k -= MAX_NORMAL_EXP;
+        }
+        // scaling down is exact while the result is normal; the last factor is at most 2^-1022
+        // when splitting, so if an intermediate result is subnormal the final result is zero
+        while (k < MIN_NORMAL_EXP) {
+            final int step = Math.max(k - MIN_NORMAL_EXP, MIN_NORMAL_EXP);
+            r *= powerOfTwo(step);
+            k -= step;
+        }
+        return r * powerOfTwo(k);
+    }
+
+    /**
+     * Builds an exact power of two in the normal range.
+     *
+     * @param exp exponent, between {@link #MIN_NORMAL_EXP} and {@link #MAX_NORMAL_EXP}
+     * @return 2^exp
+     */
+    private static double powerOfTwo(int exp) {
+        return Double.longBitsToDouble(((long) (exp + OFFSET_IEEE_EXP)) << IEEE_EXPONENT_SHIFT);
     }
 
     /**

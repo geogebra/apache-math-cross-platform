@@ -839,6 +839,65 @@ public class SimplexSolverTest {
         Assert.assertEquals(2.0, solution.getPoint()[0], eps);
     }
 
+    /*
+     * The MATH-1549 scaling must multiply subnormal coefficients by an exact power of two:
+     * setting the exponent bits of a subnormal number gave its mantissa an implicit leading 1.
+     */
+    @Test
+    public void testMath1549SubnormalCoefficients() {
+        Assert.assertEquals(0.5, maximizeSingleVariable(1, 2e-310, 1e-310), 0);
+        Assert.assertEquals(1e-320 / 3e-320, maximizeSingleVariable(1, 3e-320, 1e-320), 0);
+        Assert.assertEquals(1e-300 / 2e-310, maximizeSingleVariable(1, 2e-310, 1e-300), 1e-15 * (1e-300 / 2e-310));
+        Assert.assertEquals(3.0, maximizeSingleVariable(1, Double.MIN_VALUE, 3 * Double.MIN_VALUE), 0);
+        Assert.assertEquals(0.5, maximizeSingleVariable(1e-310, 2, 1), 0);
+
+        // subnormal and normal coefficients in the same row and column
+        final LinearObjectiveFunction f = new LinearObjectiveFunction(new double[] {1, 1}, 0);
+        final List<LinearConstraint> constraints = new ArrayList<LinearConstraint>();
+        constraints.add(new LinearConstraint(new double[] {2e-310, 1e-320}, Relationship.LEQ, 1e-310));
+        constraints.add(new LinearConstraint(new double[] {0, 1}, Relationship.LEQ, 1));
+        final PointValuePair solution = new SimplexSolver().optimize(f, new LinearConstraintSet(constraints),
+                GoalType.MAXIMIZE, new NonNegativeConstraint(true));
+        Assert.assertEquals((1e-310 - 1e-320) / 2e-310, solution.getPoint()[0], 1e-15);
+        Assert.assertEquals(1.0, solution.getPoint()[1], 0);
+    }
+
+    /*
+     * Unscaling a solution whose magnitude leaves the normal range must not wrap
+     * the exponent bits into the sign bit.
+     */
+    @Test
+    public void testMath1549ScaledSolutionOutsideNormalRange() {
+        // the optimum x0 = 1e600 is not representable
+        LinearObjectiveFunction f = new LinearObjectiveFunction(new double[] {1e-300, 1e300}, 0);
+        List<LinearConstraint> constraints = new ArrayList<LinearConstraint>();
+        constraints.add(new LinearConstraint(new double[] {1e-300, 0}, Relationship.LEQ, 1e300));
+        constraints.add(new LinearConstraint(new double[] {0, 1}, Relationship.LEQ, 1));
+        PointValuePair solution = new SimplexSolver().optimize(f, new LinearConstraintSet(constraints),
+                GoalType.MAXIMIZE, new NonNegativeConstraint(true));
+        Assert.assertEquals(Double.POSITIVE_INFINITY, solution.getPoint()[0], 0);
+        Assert.assertEquals(1.0, solution.getPoint()[1], 0);
+
+        // the optimum x0 = 1e-310 is subnormal
+        f = new LinearObjectiveFunction(new double[] {1e300, 1e-300}, 0);
+        constraints = new ArrayList<LinearConstraint>();
+        constraints.add(new LinearConstraint(new double[] {1e300, 0}, Relationship.GEQ, 1e-10));
+        constraints.add(new LinearConstraint(new double[] {0, 1}, Relationship.GEQ, 1));
+        solution = new SimplexSolver().optimize(f, new LinearConstraintSet(constraints),
+                GoalType.MINIMIZE, new NonNegativeConstraint(true));
+        Assert.assertEquals(1e-310, solution.getPoint()[0], 1e-15 * 1e-310);
+        Assert.assertEquals(1.0, solution.getPoint()[1], 0);
+    }
+
+    /* maximize c x subject to a x <= b, x >= 0 */
+    private static double maximizeSingleVariable(double c, double a, double b) {
+        final LinearObjectiveFunction f = new LinearObjectiveFunction(new double[] {c}, 0);
+        final List<LinearConstraint> constraints = new ArrayList<LinearConstraint>();
+        constraints.add(new LinearConstraint(new double[] {a}, Relationship.LEQ, b));
+        return new SimplexSolver().optimize(f, new LinearConstraintSet(constraints), GoalType.MAXIMIZE,
+                new NonNegativeConstraint(true)).getPoint()[0];
+    }
+
     /**
      * Converts a test string to a {@link LinearConstraint}.
      * Ex: x0 + x1 + x2 + x3 - x12 = 0

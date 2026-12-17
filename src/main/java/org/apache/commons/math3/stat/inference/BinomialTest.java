@@ -23,6 +23,7 @@ import org.apache.commons.math3.exception.NotPositiveException;
 import org.apache.commons.math3.exception.NullArgumentException;
 import org.apache.commons.math3.exception.OutOfRangeException;
 import org.apache.commons.math3.exception.util.LocalizedFormats;
+import org.apache.commons.math3.util.FastMath;
 
 /**
  * Implements binomial test statistics.
@@ -155,7 +156,7 @@ public class BinomialTest {
                     if (criticalValueLow == criticalValueHigh) {
                         pTotal += pLow;
                     } else {
-                        pTotal += 2 * pLow;
+                        pTotal += 2 * FastMath.nextAfter(pLow, Double.NEGATIVE_INFINITY);
                     }
                     criticalValueLow++;
                     criticalValueHigh--;

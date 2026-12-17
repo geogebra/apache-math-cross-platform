@@ -155,7 +155,9 @@ public class BinomialTest {
                 if (pLow == pHigh) {
                     if (criticalValueLow == criticalValueHigh) {
                         pTotal += pLow;
-                    } else {
+                    } else if (pLow > 0) {
+                        // round down to keep the total from exceeding 1 (MATH-1644);
+                        // both tails being 0 must not contribute a negative amount
                         pTotal += 2 * FastMath.nextAfter(pLow, Double.NEGATIVE_INFINITY);
                     }
                     criticalValueLow++;

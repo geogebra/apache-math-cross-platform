@@ -133,4 +133,16 @@ public class BinomialTestTest {
         final double pval = bt.binomialTest(10, 5, 0.5, AlternativeHypothesis.TWO_SIDED);
         Assert.assertTrue("pval=" + pval, pval <= 1);
     }
+
+    /**
+     * The MATH-1644 fix must not make the p-value negative when both tail
+     * probabilities underflow to zero.
+     */
+    @Test
+    public void testTwoSidedPValueUnderflow() {
+        final BinomialTest bt = new BinomialTest();
+        // exact p-value 2 * 0.5^2000 underflows to zero
+        Assert.assertEquals(0.0, bt.binomialTest(2000, 0, 0.5, AlternativeHypothesis.TWO_SIDED), 0);
+        Assert.assertEquals(0.0, bt.binomialTest(2000, 2000, 0.5, AlternativeHypothesis.TWO_SIDED), 0);
+    }
 }

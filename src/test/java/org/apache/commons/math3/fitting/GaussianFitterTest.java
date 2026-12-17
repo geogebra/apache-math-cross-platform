@@ -191,6 +191,21 @@ public class GaussianFitterTest {
         Assert.assertEquals(0.015039355620304326, parameters[2], 1e-4);
     }
 
+    // MATH-1534 (same data as GaussianCurveFitterTest.testDataset1LargeXShift)
+    @Test
+    public void testFit01LargeXShift() {
+        GaussianFitter fitter = new GaussianFitter(new LevenbergMarquardtOptimizer());
+        final double xShift = 1e8;
+        for (int i = 0; i < DATASET1.length; i++) {
+            fitter.addObservedPoint(DATASET1[i][0] + xShift, DATASET1[i][1]);
+        }
+        double[] parameters = fitter.fit();
+
+        Assert.assertEquals(1, parameters[0] / 3496978.1837704973, 1e-2);
+        Assert.assertEquals(1, parameters[1] / (xShift + 4.054933085999146), 1e-6);
+        Assert.assertEquals(1, parameters[2] / 0.015039355620304326, 1e-2);
+    }
+
     /**
      * Zero points is not enough observed points.
      */

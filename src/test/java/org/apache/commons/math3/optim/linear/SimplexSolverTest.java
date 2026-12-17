@@ -809,6 +809,36 @@ public class SimplexSolverTest {
                         PivotSelectionRule.BLAND);
     }
 
+    /* linear transformation of constants should produce the same result */
+    @Test
+    public void testMath1549() {
+        final double m = 10;
+        double scale = 1e-12;
+        for (int pow = 0; pow < 26; pow++) {
+            tryMath1549(scale);
+            scale *= m;
+        }
+    }
+
+    /* See JIRA issue: MATH-1549 */
+    private void tryMath1549(double scale) {
+        final NonNegativeConstraint nnegconstr = new NonNegativeConstraint(true);
+        final int ulps = 10;
+        final double cutoff = 1e-10;
+        final double eps = 1e-6;
+        final SimplexSolver solver = new SimplexSolver(eps, ulps, cutoff);
+
+        final LinearObjectiveFunction f = new LinearObjectiveFunction(new double[] {1, 1}, 0);
+        final List<LinearConstraint> constraints = new ArrayList<LinearConstraint>();
+        constraints.add(new LinearConstraint(new double[] {scale * 9000, scale * 1}, Relationship.GEQ, 0));
+        constraints.add(new LinearConstraint(new double[] {scale * 10000, scale}, Relationship.GEQ, scale * 2000));
+        constraints.add(new LinearConstraint(new double[] {scale, 0}, Relationship.GEQ, scale * 2));
+        final LinearConstraintSet constraintSet = new LinearConstraintSet(constraints);
+        final PointValuePair solution = solver.optimize(f, constraintSet, GoalType.MINIMIZE, nnegconstr);
+
+        Assert.assertEquals(2.0, solution.getPoint()[0], eps);
+    }
+
     /**
      * Converts a test string to a {@link LinearConstraint}.
      * Ex: x0 + x1 + x2 + x3 - x12 = 0

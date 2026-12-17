@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import org.apache.commons.math3.exception.DimensionMismatchException;
 import org.apache.commons.math3.exception.TooManyIterationsException;
 import org.apache.commons.math3.optim.MaxIter;
 import org.apache.commons.math3.optim.nonlinear.scalar.GoalType;
@@ -781,6 +782,31 @@ public class SimplexSolverTest {
         Assert.assertFalse(callback.isSolutionOptimal());
         // the solution is clearly not optimal: optimal = 10.0
         Assert.assertEquals(7.0, solution.getValue(), 1e-4);
+    }
+
+    @Test(expected=DimensionMismatchException.class)
+    public void testDimensionMatch() {
+        // min 2x1 +15x2 +18x3
+        // Subject to
+        //   -x1 +2x2 -6x3  <=-10
+        //         x2 +2x3  <= 6
+        //   2x1      +10x3 <= 19
+        //   -x1  +x2       <= -2
+        // x1,x2,x3 >= 0
+
+        LinearObjectiveFunction f = new LinearObjectiveFunction(new double[] { 2, 15, 18 }, 0);
+        Collection<LinearConstraint> constraints = new ArrayList<LinearConstraint>();
+        // this constraint is wrong, the dimension is less than expected one
+        constraints.add(new LinearConstraint(new double[] { -1, 2 - 6 }, Relationship.LEQ, -10));
+        constraints.add(new LinearConstraint(new double[] { 0, 1, 2 }, Relationship.LEQ, 6));
+        constraints.add(new LinearConstraint(new double[] { 2, 0, 10 }, Relationship.LEQ, 19));
+        constraints.add(new LinearConstraint(new double[] { -1, 1, 0 }, Relationship.LEQ, -2));
+
+        SimplexSolver solver = new SimplexSolver();
+        solver.optimize(f,
+                        new LinearConstraintSet(constraints),
+                        new NonNegativeConstraint(true),
+                        PivotSelectionRule.BLAND);
     }
 
     /**

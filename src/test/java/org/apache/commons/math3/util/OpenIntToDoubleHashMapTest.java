@@ -322,4 +322,40 @@ public class OpenIntToDoubleHashMapTest {
         Assert.assertTrue(Precision.equals(value2, map.get(key2), 1));
     }
 
+    /**
+     * Removed entries keep their slot, so repeatedly adding and removing
+     * distinct keys must not use up every free slot of the table.
+     */
+    @Test(timeout = 30000)
+    public void testPutAndRemoveManyKeys() {
+        OpenIntToDoubleHashMap map = new OpenIntToDoubleHashMap();
+        for (int i = 0; i < 10000; ++i) {
+            map.put(i, i);
+            if (i % 100 != 0) {
+                map.remove(i);
+            }
+        }
+        Assert.assertEquals(100, map.size());
+        for (int i = 0; i < 10000; ++i) {
+            if (i % 100 == 0) {
+                Assert.assertEquals(i, map.get(i), 0);
+            } else {
+                Assert.assertFalse(map.containsKey(i));
+                Assert.assertTrue(Double.isNaN(map.get(i)));
+            }
+        }
+        Assert.assertTrue(Double.isNaN(map.remove(-1)));
+        map.put(-1, 1.0);
+        Assert.assertEquals(1.0, map.get(-1), 0);
+
+        // the copy constructor keeps the removed-slot accounting
+        OpenIntToDoubleHashMap copy = new OpenIntToDoubleHashMap(map);
+        for (int i = 10000; i < 20000; ++i) {
+            copy.put(i, i);
+            copy.remove(i);
+        }
+        Assert.assertEquals(101, copy.size());
+        Assert.assertEquals(1.0, copy.get(-1), 0);
+    }
+
 }

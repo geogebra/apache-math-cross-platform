@@ -40,12 +40,13 @@ public class Cloner {
 	/**
 	 * @param array
 	 *            original array
-	 * @return clone of two-dimensional array
+	 * @return clone of two-dimensional array (rows are copied, null rows are
+	 *         kept)
 	 */
 	public static double[][] clone2(double[][] array) {
-		double[][] arrayClone = new double[array.length][array[0].length];
+		double[][] arrayClone = new double[array.length][];
 		for (int i = 0; i < array.length; i++) {
-			arrayClone[i] = clone(array[i]);
+			arrayClone[i] = array[i] == null ? null : clone(array[i]);
 		}
 		return arrayClone;
 	}
@@ -69,8 +70,9 @@ public class Cloner {
 		WeightedObservedPoint[] ret = new WeightedObservedPoint[points.length];
 
 		for (int i = 0; i < points.length; i++) {
-			ret[i] = new WeightedObservedPoint(points[i].getWeight(),
-					points[i].getX(), points[i].getY());
+			ret[i] = points[i] == null ? null
+					: new WeightedObservedPoint(points[i].getWeight(),
+							points[i].getX(), points[i].getY());
 		}
 
 		return ret;
@@ -85,8 +87,9 @@ public class Cloner {
 		EquationsMapper[] ret = new EquationsMapper[map.length];
 
 		for (int i = 0; i < map.length; i++) {
-			ret[i] = new EquationsMapper(map[i].getFirstIndex(),
-					map[i].getDimension());
+			ret[i] = map[i] == null ? null
+					: new EquationsMapper(map[i].getFirstIndex(),
+							map[i].getDimension());
 		}
 
 		return ret;

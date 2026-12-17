@@ -207,6 +207,21 @@ public class MathArraysTest {
     }
 
     /**
+     * The coordinate differences of the int[] L2 distance must not be
+     * computed in {@code int}.
+     */
+    @Test
+    public void testL2DistanceIntOverflow() {
+        Assert.assertEquals(2147483648.0,
+                            MathArrays.distance(new int[] {Integer.MAX_VALUE}, new int[] {-1}), 0);
+        Assert.assertEquals(2147483648.0,
+                            MathArrays.distance(new int[] {Integer.MIN_VALUE}, new int[] {0}), 0);
+        Assert.assertEquals(4294967295.0,
+                            MathArrays.distance(new int[] {Integer.MAX_VALUE}, new int[] {Integer.MIN_VALUE}), 0);
+        Assert.assertEquals(5.0, MathArrays.distance(new int[] {3, 0}, new int[] {0, 4}), 0);
+    }
+
+    /**
      * As {@link #testL1DistanceIntOverflow()} for {@code distanceInf}.
      */
     @Test

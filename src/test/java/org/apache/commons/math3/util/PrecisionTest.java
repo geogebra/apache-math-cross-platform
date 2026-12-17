@@ -18,7 +18,6 @@ import org.apache.commons.math3.exception.MathArithmeticException;
 import org.apache.commons.math3.exception.MathIllegalArgumentException;
 import org.apache.commons.math3.TestUtils;
 
-import org.junit.Ignore;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -121,7 +120,6 @@ public class PrecisionTest {
     }
 
     // Tests for floating point equality
-    @Ignore("FORK BUG: Precision.equals(float,float) now binds to equals(double,double,int) after the float ulp overload was removed, so floats 1 ulp apart compare unequal")
     @Test
     public void testFloatEqualsWithAllowedUlps() {
         Assert.assertTrue("+0.0f == -0.0f",Precision.equals(0.0f, -0.0f));
@@ -157,6 +155,29 @@ public class PrecisionTest {
         Assert.assertFalse(Precision.equals(Float.NaN, Float.NEGATIVE_INFINITY, 0));
 
         Assert.assertFalse(Precision.equals(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, 100000));
+    }
+
+    @Test
+    public void testFloatOverloadsUseFloatUlps() {
+        final float one = 1.0f;
+        final float oneUp1 = Float.intBitsToFloat(1 + Float.floatToIntBits(one));
+        final float oneUp2 = Float.intBitsToFloat(2 + Float.floatToIntBits(one));
+
+        Assert.assertTrue(Precision.equalsIncludingNaN(one, oneUp1));
+        Assert.assertTrue(Precision.equalsIncludingNaN(one, oneUp1, 1));
+        Assert.assertFalse(Precision.equalsIncludingNaN(one, oneUp2, 1));
+        Assert.assertTrue(Precision.equalsIncludingNaN(one, oneUp2, 2));
+        Assert.assertTrue(Precision.equalsIncludingNaN(Float.NaN, Float.NaN, 1));
+        Assert.assertFalse(Precision.equalsIncludingNaN(Float.NaN, one, 1));
+
+        // adjacent floats are equal whatever the (smaller) absolute tolerance
+        Assert.assertTrue(Precision.equals(one, oneUp1, 0.0f));
+        Assert.assertFalse(Precision.equals(one, oneUp2, 0.0f));
+        Assert.assertTrue(Precision.equals(one, oneUp2, 1e-6f));
+        Assert.assertFalse(Precision.equals(Float.NaN, Float.NaN, 1.0f));
+
+        Assert.assertTrue(MathArrays.equals(new float[] { one }, new float[] { oneUp1 }));
+        Assert.assertTrue(MathArrays.equalsIncludingNaN(new float[] { one }, new float[] { oneUp1 }));
     }
 
     @Test

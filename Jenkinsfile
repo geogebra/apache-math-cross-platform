@@ -10,7 +10,7 @@ pipeline {
     stages {
         stage('Build'){
             steps {
-                sh 'sh ./gradlew publish'
+                sh 'sh ./gradlew check publish'
             }
         }
     }

@@ -12,6 +12,122 @@ java {
     }
 }
 
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('compileTestJava', JavaCompile) {
+    // The ported 3.6.1 tests use some deprecated API on purpose.
+    options.compilerArgs += ['-nowarn', '-Xlint:none']
+}
+
+test {
+    useJUnit()
+    maxHeapSize = '2g'
+    maxParallelForks = Math.max(1, (int) (Runtime.runtime.availableProcessors() / 2))
+    // Gradle ends each test worker JVM with System.exit once its tests are done, so a
+    // leaked non-daemon thread cannot keep it alive afterwards; a test that blocks
+    // forever is cut off by this timeout instead of hanging CI.
+    timeout = Duration.ofMinutes(20)
+    systemProperty 'java.awt.headless', 'true'
+    testLogging {
+        events 'failed'
+        exceptionFormat = 'full'
+    }
+}
+
+// Cross-platform guard: src/main/java is transpiled with GWT and J2ObjC. The fork
+// systematically removed the constructs below from the Commons Math 3.6.1 sources
+// (each count was > 0 upstream and is 0 in the fork), so they must not come back
+// with backported code. Comments and string literals are ignored.
+tasks.register('checkCrossPlatform') {
+    group = 'verification'
+    description = 'Fails if src/main/java uses APIs that GWT/J2ObjC cannot transpile.'
+    // -PcrossPlatformSrc=<dir> lets the guard itself be tested against another tree.
+    def sources = fileTree(project.findProperty('crossPlatformSrc') ?: 'src/main/java') { include '**/*.java' }
+    inputs.files(sources)
+    doLast {
+        // The only methods left in the fork's trimmed-down FastMath.
+        def allowedFastMath = ['acosh', 'asinh', 'atanh', 'nextAfter'] as Set
+        def forbidden = [
+            [/\.clone\s*\(\s*\)/, 'array/object clone() - use util.Cloner'],
+            [/\bString\.format\s*\(/, 'String.format is not available in GWT'],
+            [/\bjava\.text\./, 'java.text (MessageFormat, NumberFormat, ...) is not available'],
+            [/\bMessageFormat\b|\bResourceBundle\b/, 'localization (MessageFormat/ResourceBundle) was removed'],
+            [/\bjava\.lang\.reflect\b|\bArray\.newInstance\b|\bgetDeclared(Method|Field|Constructor)s?\b/, 'reflection is not available'],
+            [/\b(Strict)?Math\.(ulp|getExponent|IEEEremainder)\s*\(/, 'use GWTMath.ulp/getExponent/IEEEremainder'],
+            [/\b(Strict)?Math\.(nextAfter|nextUp|nextDown)\s*\(/, 'use FastMath.nextAfter'],
+            [/\bStrictMath\./, 'StrictMath is not available - use Math'],
+            [/\b(doubleToRawLongBits|floatToRawIntBits)\b/, 'raw bit conversions are not available - use doubleToLongBits/floatToIntBits'],
+            [/\bjava\.util\.concurrent\b|\bAtomic(Reference|Integer|Long|Boolean)\b/, 'java.util.concurrent is not available'],
+            [/\bObject(Input|Output)Stream\b|\bExternalizable\b|\bvoid\s+(writeObject|readObject|readResolve|writeReplace|writeExternal|readExternal)\s*\(/, 'Java serialization hooks/streams were removed'],
+            [/\bjava\.io\.(File|FileReader|FileInputStream|BufferedReader|InputStreamReader)\b|\bjava\.net\./, 'file/URL I/O is not available'],
+            [/\bjava\.security\.|\bSecureRandom\b/, 'java.security / SecureRandom is not available'],
+        ]
+        def violations = []
+        sources.each { File f ->
+            def rel = projectDir.toPath().relativize(f.toPath()).toString()
+            // Blank out comments and string/char literals, keeping line structure.
+            def text = f.getText('UTF-8')
+            def code = new StringBuilder(text.length())
+            int i = 0
+            int n = text.length()
+            while (i < n) {
+                char c = text.charAt(i)
+                if (c == '/' && i + 1 < n && text.charAt(i + 1) == '/') {
+                    while (i < n && text.charAt(i) != '\n') { i++ }
+                } else if (c == '/' && i + 1 < n && text.charAt(i + 1) == '*') {
+                    int end = text.indexOf('*/', i + 2)
+                    end = end < 0 ? n : end + 2
+                    code.append(text.substring(i, end).replaceAll(/[^\n]/, ' '))
+                    i = end
+                } else if (c == '"' || c == '\'' as char) {
+                    char q = c
+                    code.append(q)
+                    i++
+                    while (i < n && text.charAt(i) != q && text.charAt(i) != '\n') {
+                        if (text.charAt(i) == '\\' as char) { i++ }
+                        i++
+                    }
+                    code.append(q)
+                    i++
+                } else {
+                    code.append(c)
+                    i++
+                }
+            }
+            code.toString().split('\n', -1).eachWithIndex { String line, int idx ->
+                (line =~ /\bFastMath\s*\.\s*(\w+)/).each { m ->
+                    if (!allowedFastMath.contains(m[1])) {
+                        violations << "${rel}:${idx + 1}: FastMath.${m[1]} does not exist in the fork's FastMath - use Math.${m[1]} (or GWTMath)"
+                    }
+                }
+                forbidden.each { p ->
+                    if (line =~ p[0]) {
+                        violations << "${rel}:${idx + 1}: ${p[1]}"
+                    }
+                }
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new GradleException("Cross-platform check failed (${violations.size()} violation(s)):\n  " + violations.join('\n  '))
+        }
+        logger.lifecycle("checkCrossPlatform: ${sources.files.size()} files OK")
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'checkCrossPlatform'
+}
+
 publishing {
     publications {
         mavenJava(MavenPublication) {

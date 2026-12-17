@@ -431,12 +431,14 @@ public class Gamma {
      * is incorporated to improve performance on negative values.</p>
      *
      * <p>Some of the constants have been changed to increase accuracy at the moderate expense
-     * of run-time.  The result should be accurate to within 10^-8 relative tolerance for
-     * 0 < x < 10^-5 and for negative x close to a pole (where |digamma(x)| is large),
-     * and within 10^-8 absolute tolerance otherwise.</p>
+     * of run-time.  For 0 < x <= 10^-5 the result is -GAMMA - 1/x, whose relative error is
+     * about 1.6 x^2 (at most 1.7 * 10^-10).  Otherwise the result is accurate to within
+     * 10^-13 relative or absolute error, whichever is larger (measured: below 10^-14),
+     * including negative x close to a pole.</p>
      *
      * @param x Argument.
-     * @return digamma(x) to within 10^-8 relative or absolute error whichever is larger.
+     * @return digamma(x) to within 10^-13 relative or absolute error whichever is larger
+     * (1.7 * 10^-10 relative for 0 < x <= 10^-5).
      * @see <a href="http://en.wikipedia.org/wiki/Digamma_function">Digamma</a>
      * @see <a href="http://www.uv.es/~bernardo/1976AppStatist.pdf">Bernardo&apos;s original article </a>
      * @since 2.0
@@ -476,7 +478,7 @@ public class Gamma {
         //            1       1        1         1
         // log(x) -  --- - ------ + ------- - -------
         //           2 x   12 x^2   120 x^4   252 x^6
-        digamma += Math.log(x) - 0.5 / x - inv * ((1.0 / 12) + inv * (1.0 / 120 - inv / 252));
+        digamma += Math.log(x) - 0.5 / x - inv * ((1.0 / 12) - inv * (1.0 / 120 - inv / 252));
 
         return digamma;
     }
@@ -487,9 +489,12 @@ public class Gamma {
      * of digamma. The reflection formula
      * trigamma(1 - x) + trigamma(x) = pi^2 / sin^2(pi x)
      * is used for negative values.
+     * For 0 < x <= 10^-5 the result is 1/x^2, whose relative error is about
+     * 1.6 x^2 (at most 1.7 * 10^-10).
      *
      * @param x Argument.
-     * @return trigamma(x) to within 10^-8 relative or absolute error whichever is smaller
+     * @return trigamma(x) to within 10^-14 relative error (measured: below 2 * 10^-15),
+     * or 1.7 * 10^-10 relative error for 0 < x <= 10^-5
      * @see <a href="http://en.wikipedia.org/wiki/Trigamma_function">Trigamma</a>
      * @see Gamma#digamma(double)
      * @since 2.0
@@ -521,7 +526,7 @@ public class Gamma {
             //  - + ---- + ---- - ----- + -----
             //  x      2      3       5       7
             //      2 x    6 x    30 x    42 x
-            return 1 / x + inv / 2 + inv / x * (1.0 / 6 - inv * (1.0 / 30 + inv / 42));
+            return 1 / x + inv / 2 + inv / x * (1.0 / 6 - inv * (1.0 / 30 - inv / 42));
         }
 
         return trigamma(x + 1) + 1 / (x * x);

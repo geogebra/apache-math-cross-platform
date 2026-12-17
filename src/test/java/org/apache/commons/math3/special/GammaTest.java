@@ -137,7 +137,7 @@ public class GammaTest {
     @Test
     public void testDigammaNearNegativePoles() {
         // reference values computed with mpmath.digamma (50 digits) at the exact double arguments;
-        // the cotangent term is accurate to a few ulps, digamma(1 - x) adds an absolute error of ~3e-9
+        // the cotangent term is accurate to a few ulps and dominates digamma(1 - x)
         final double[] data = {
             -1 + 1e-14, -100079991719343.9327712,
             -1 - 1e-14, 100079991719344.7783399,
@@ -180,6 +180,147 @@ public class GammaTest {
                 -1e+27, -1e+28, -1e+29, -1e+30};
         for (double n = 1; n < 30; n++) {
             checkRelativeError(String.format("Test %.0f: ", n), expected[(int) (n - 1)], Gamma.digamma(Math.pow(10.0, -n)), 1e-8);
+        }
+    }
+
+    /*
+     * Accuracy of digamma and trigamma against high-precision reference values.
+     * Every argument below x = 49 is shifted up to the asymptotic series by the recurrence,
+     * so a wrong term in that series biased digamma by ~2.9e-9 and trigamma by ~7e-14
+     * (absolute) almost everywhere.
+     *
+     * Reference values computed with mpmath 1.3.0 at 50 digits, evaluated at the exact
+     * double arguments: mpmath.digamma(mpmath.mpf(x)) and mpmath.psi(1, mpmath.mpf(x)).
+     */
+
+    @Test
+    public void testDigammaAccuracySmallArgs() {
+        final double[] data = {
+            1e-3, -1000.575571931810279655,
+            0.1, -10.4237549404110762321,
+            0.5, -1.963510026021423479441,
+        };
+        checkDigamma(data, 1e-13);
+        // 0 < x <= 1e-5 uses -gamma - 1/x, whose truncation error is about zeta(2) x^2 relative
+        checkRelativeError("digamma(1e-6)", -1000000.57721402001392, Gamma.digamma(1e-6), 2e-12);
+    }
+
+    @Test
+    public void testDigammaAccuracyModerateArgs() {
+        final double[] data = {
+            1.0, -0.5772156649015328606065,
+            1.5, 0.03648997397857652055902,
+            2.0, 0.4227843350984671393935,
+            3.7, 1.167153539361511440948,
+            5.0, 1.506117668431800472727,
+            10.0, 2.251752589066721107647,
+        };
+        checkDigamma(data, 1e-13);
+    }
+
+    @Test
+    public void testDigammaAccuracyAroundAsymptoticLimit() {
+        final double[] data = {
+            48.5, 3.871219094025340854754,
+            49.0, 3.881581510162586074505,
+            49.5, 3.891837650726371782589,
+            60.0, 4.085988081383538289916,
+        };
+        checkDigamma(data, 1e-13);
+    }
+
+    @Test
+    public void testDigammaAccuracyLargeArgs() {
+        final double[] data = {
+            100.0, 4.600161852738087400199,
+            1e3, 6.90725519564881205205,
+            1e6, 13.81551005796419077077,
+            1e10, 23.02585092989045684018,
+        };
+        checkDigamma(data, 1e-13);
+    }
+
+    @Test
+    public void testDigammaAccuracyNegativeArgs() {
+        final double[] data = {
+            -0.5, 0.03648997397857652055902,
+            -1.5, 0.7031566406452431872257,
+            -2.5, 1.103156640645243187226,
+            -10.3, 4.662403493582087017508,
+            -1000.25, 10.05009769306670587548,
+        };
+        checkDigamma(data, 1e-13);
+    }
+
+    @Test
+    public void testTrigammaAccuracySmallArgs() {
+        final double[] data = {
+            1e-3, 1000001.642533195827345,
+            0.1, 101.4332991507927477047,
+            0.5, 4.934802200544679309417,
+        };
+        checkTrigamma(data, 1e-14);
+        // 0 < x <= 1e-5 uses 1 / x^2, whose truncation error is about zeta(2) x^2 relative
+        checkRelativeError("trigamma(1e-6)", 1000000000001.645022167, Gamma.trigamma(1e-6), 2e-12);
+    }
+
+    @Test
+    public void testTrigammaAccuracyModerateArgs() {
+        final double[] data = {
+            1.0, 1.644934066848226436472,
+            1.5, 0.9348022005446793094172,
+            2.0, 0.6449340668482264364724,
+            3.7, 0.3100378576700383021582,
+            5.0, 0.2213229557371153253613,
+            10.0, 0.1051663356816857461222,
+        };
+        checkTrigamma(data, 1e-14);
+    }
+
+    @Test
+    public void testTrigammaAccuracyAroundAsymptoticLimit() {
+        final double[] data = {
+            48.5, 0.0208325799273136195171,
+            49.0, 0.02061782635456051606003,
+            49.5, 0.02040745504687999213906,
+            60.0, 0.0168063271176353881853,
+        };
+        checkTrigamma(data, 1e-14);
+    }
+
+    @Test
+    public void testTrigammaAccuracyLargeArgs() {
+        final double[] data = {
+            100.0, 0.01005016666333357139525,
+            1e3, 0.001000500166666633333357,
+            1e6, 1.000000500000166666667e-6,
+            1e10, 1.000000000050000000002e-10,
+        };
+        checkTrigamma(data, 1e-14);
+    }
+
+    @Test
+    public void testTrigammaAccuracyNegativeArgs() {
+        // pi^2 / sin^2(pi x) >= pi^2 dominates, so the error of trigamma(1 - x) is scaled down
+        final double[] data = {
+            -0.5, 8.934802200544679309417,
+            -1.5, 9.379246644989123753862,
+            -2.5, 9.539246644989123753862,
+            -10.3, 14.98688706572263781997,
+            -1000.25, 19.73820955169978488167,
+        };
+        checkTrigamma(data, 3e-15);
+    }
+
+    private void checkDigamma(double[] data, double tolerance) {
+        for (int i = 0; i < data.length; i += 2) {
+            checkRelativeError("digamma(" + data[i] + ")", data[i + 1], Gamma.digamma(data[i]), tolerance);
+        }
+    }
+
+    private void checkTrigamma(double[] data, double tolerance) {
+        for (int i = 0; i < data.length; i += 2) {
+            checkRelativeError("trigamma(" + data[i] + ")", data[i + 1], Gamma.trigamma(data[i]), tolerance);
         }
     }
 

@@ -22,6 +22,7 @@ import org.apache.commons.math3.exception.OutOfRangeException;
 import org.apache.commons.math3.analysis.UnivariateFunction;
 import org.apache.commons.math3.exception.MathIllegalArgumentException;
 import org.apache.commons.math3.exception.MathIllegalStateException;
+import org.apache.commons.math3.exception.NumberIsTooSmallException;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -85,6 +86,19 @@ public class PolynomialSplineFunctionTest {
             Assert.fail("Expecting MathIllegalArgumentException");
         } catch (MathIllegalArgumentException ex) {
             // expected
+        }
+    }
+
+    // MATH-1419: arguments of the exception were swapped.
+    @Test
+    public void testTooFewKnotsExceptionArguments() {
+        try {
+            new PolynomialSplineFunction(new double[] {0}, new PolynomialFunction[0]);
+            Assert.fail("Expecting NumberIsTooSmallException");
+        } catch (NumberIsTooSmallException ex) {
+            Assert.assertEquals(1, ex.getArgument().intValue());
+            Assert.assertEquals(2, ex.getMin().intValue());
+            Assert.assertTrue(ex.getBoundIsAllowed());
         }
     }
 

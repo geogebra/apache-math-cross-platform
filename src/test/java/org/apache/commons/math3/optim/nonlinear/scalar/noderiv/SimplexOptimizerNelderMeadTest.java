@@ -28,6 +28,7 @@ import org.apache.commons.math3.optim.InitialGuess;
 import org.apache.commons.math3.optim.MaxEval;
 import org.apache.commons.math3.optim.SimpleBounds;
 import org.apache.commons.math3.optim.PointValuePair;
+import org.apache.commons.math3.optim.SimpleValueChecker;
 import org.apache.commons.math3.optim.nonlinear.scalar.GoalType;
 import org.apache.commons.math3.optim.nonlinear.scalar.ObjectiveFunction;
 import org.apache.commons.math3.optim.nonlinear.scalar.LeastSquaresConverter;
@@ -153,6 +154,24 @@ public class SimplexOptimizerNelderMeadTest {
         Assert.assertTrue(optimizer.getEvaluations() > 40);
         Assert.assertTrue(optimizer.getEvaluations() < 50);
         Assert.assertTrue(optimum.getValue() < 8e-4);
+    }
+
+    // MATH-1376
+    @Test
+    public void testIterationCountPassedToChecker() {
+        final int maxIter = 5;
+        // Negative thresholds: only the iteration count can stop the search.
+        final SimplexOptimizer optimizer
+            = new SimplexOptimizer(new SimpleValueChecker(-1, -1, maxIter));
+        optimizer.optimize(new MaxEval(10000),
+                           new ObjectiveFunction(new Rosenbrock()),
+                           GoalType.MINIMIZE,
+                           new InitialGuess(new double[] { -1.2, 1 }),
+                           new NelderMeadSimplex(new double[][] {
+                                   { -1.2,  1 },
+                                   { 0.9, 1.2 },
+                                   {  3.5, -2.3 } }));
+        Assert.assertEquals(maxIter, optimizer.getIterations());
     }
 
     @Test

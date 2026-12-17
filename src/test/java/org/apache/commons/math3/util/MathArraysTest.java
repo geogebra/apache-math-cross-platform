@@ -16,6 +16,7 @@ package org.apache.commons.math3.util;
 import java.util.Arrays;
 
 import org.apache.commons.math3.TestUtils;
+import org.apache.commons.math3.distribution.UniformIntegerDistribution;
 import org.apache.commons.math3.exception.DimensionMismatchException;
 import org.apache.commons.math3.exception.MathArithmeticException;
 import org.apache.commons.math3.exception.MathIllegalArgumentException;
@@ -26,6 +27,7 @@ import org.apache.commons.math3.exception.NotStrictlyPositiveException;
 import org.apache.commons.math3.exception.NullArgumentException;
 import org.apache.commons.math3.exception.NumberIsTooLargeException;
 import org.apache.commons.math3.exception.NotANumberException;
+import org.apache.commons.math3.random.RandomGenerator;
 import org.apache.commons.math3.random.Well1024a;
 import org.junit.Assert;
 import org.junit.Test;
@@ -1244,6 +1246,50 @@ public class MathArraysTest {
             }
         }
         Assert.assertTrue(ok);
+    }
+
+    /**
+     * MATH-1339: shuffle must draw exactly the same random sequence as the
+     * original implementation based on {@link UniformIntegerDistribution}.
+     */
+    @Test
+    public void testShuffleSameSequenceAsUniformIntegerDistribution() {
+        for (final MathArrays.Position pos : MathArrays.Position.values()) {
+            for (long seed = 0; seed < 20; seed++) {
+                for (final int start : new int[] {0, 1, 7, 49}) {
+                    final int[] expected = MathArrays.natural(50);
+                    referenceShuffle(expected, start, pos, new Well1024a(seed));
+                    final int[] actual = MathArrays.natural(50);
+                    MathArrays.shuffle(actual, start, pos, new Well1024a(seed));
+                    Assert.assertArrayEquals(pos + " seed=" + seed + " start=" + start, expected, actual);
+                }
+            }
+        }
+    }
+
+    /** Implementation of shuffle in 3.6.1. */
+    private static void referenceShuffle(int[] list, int start, MathArrays.Position pos,
+                                         RandomGenerator rng) {
+        switch (pos) {
+        case TAIL:
+            for (int i = list.length - 1; i >= start; i--) {
+                final int target = i == start ? start : new UniformIntegerDistribution(rng, start, i).sample();
+                final int temp = list[target];
+                list[target] = list[i];
+                list[i] = temp;
+            }
+            break;
+        case HEAD:
+            for (int i = 0; i <= start; i++) {
+                final int target = i == start ? start : new UniformIntegerDistribution(rng, i, start).sample();
+                final int temp = list[target];
+                list[target] = list[i];
+                list[i] = temp;
+            }
+            break;
+        default:
+            throw new IllegalStateException();
+        }
     }
 
     @Test

@@ -20,9 +20,12 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.apache.commons.math3.TestUtils;
+import org.apache.commons.math3.exception.DimensionMismatchException;
+import org.apache.commons.math3.exception.MathIllegalArgumentException;
 import org.apache.commons.math3.linear.MatrixUtils;
 import org.apache.commons.math3.linear.RealMatrix;
 import org.apache.commons.math3.linear.RealVector;
+import org.apache.commons.math3.linear.SingularMatrixException;
 import org.apache.commons.math3.random.CorrelatedRandomVectorGenerator;
 import org.apache.commons.math3.random.JDKRandomGenerator;
 import org.apache.commons.math3.random.GaussianRandomGenerator;
@@ -83,6 +86,48 @@ public class GLSMultipleLinearRegressionTest extends MultipleLinearRegressionAbs
     @Test(expected=IllegalArgumentException.class)
     public void cannotAddNullYSampleData() {
         createRegression().newSampleData(null, new double[][]{}, null);
+    }
+
+    @Test
+    public void testGlsNoInterceptMatrixExactFit() {
+        final GLSMultipleLinearRegression regression = new GLSMultipleLinearRegression();
+        regression.setNoIntercept(true);
+        final double[][] x = {{1d, 2d}, {3d, 4d}};
+        final double[] y = {5d, 11d};
+        final double[][] covariance = {{2d, 0d}, {0d, 4d}};
+        regression.newSampleData(y, x, covariance);
+        final double[] params = regression.estimateRegressionParameters();
+        Assert.assertArrayEquals(new double[] {1d, 2d}, params, 1e-10);
+    }
+
+    @Test(expected=MathIllegalArgumentException.class)
+    public void testGlsNoInterceptUnderdeterminedSampleDataRejected() {
+        final GLSMultipleLinearRegression regression = new GLSMultipleLinearRegression();
+        regression.setNoIntercept(true);
+        final double[][] x = {{1d, 2d, 3d}, {4d, 5d, 6d}};
+        final double[] y = {5d, 11d};
+        final double[][] covariance = {{2d, 0d}, {0d, 4d}};
+        regression.newSampleData(y, x, covariance);
+    }
+
+    @Test(expected=DimensionMismatchException.class)
+    public void testGlsCovarianceRowCountMismatchRejected() {
+        final GLSMultipleLinearRegression regression = new GLSMultipleLinearRegression();
+        regression.setNoIntercept(true);
+        final double[][] x = {{1d, 2d}, {3d, 4d}, {5d, 7d}};
+        final double[] y = {5d, 11d, 17d};
+        final double[][] covariance = {{2d, 0d}, {0d, 4d}};
+        regression.newSampleData(y, x, covariance);
+    }
+
+    @Test(expected=SingularMatrixException.class)
+    public void testGlsSingularCovarianceEstimateRejected() {
+        final GLSMultipleLinearRegression regression = new GLSMultipleLinearRegression();
+        final double[][] x = {{1d}, {2d}, {3d}};
+        final double[] y = {5d, 11d, 17d};
+        final double[][] covariance = {{1d, 1d, 0d}, {1d, 1d, 0d}, {0d, 0d, 1d}};
+        regression.newSampleData(y, x, covariance);
+        regression.estimateRegressionParameters();
     }
 
     @Test(expected=IllegalArgumentException.class)

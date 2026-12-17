@@ -167,6 +167,10 @@ public class HaltonSequenceGenerator implements RandomVectorGenerator {
      * @throws NotPositiveException if index &lt; 0
      */
     public double[] skipTo(final int index) throws NotPositiveException {
+        if (index < 0) {
+            throw new NotPositiveException(index);
+        }
+
         count = index;
         return nextVector();
     }

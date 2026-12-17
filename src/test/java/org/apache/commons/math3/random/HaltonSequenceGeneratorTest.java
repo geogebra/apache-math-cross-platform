@@ -19,6 +19,7 @@ package org.apache.commons.math3.random;
 import org.junit.Assert;
 
 import org.apache.commons.math3.exception.DimensionMismatchException;
+import org.apache.commons.math3.exception.NotPositiveException;
 import org.apache.commons.math3.exception.NullArgumentException;
 import org.apache.commons.math3.exception.OutOfRangeException;
 import org.junit.Before;
@@ -132,4 +133,13 @@ public class HaltonSequenceGeneratorTest {
         }
     }
 
+    @Test
+    public void testSkipToNegative() {
+        try {
+            generator.skipTo(-4584);
+            Assert.fail("an exception should have been thrown");
+        } catch (NotPositiveException e) {
+            // expected
+        }
+    }
 }

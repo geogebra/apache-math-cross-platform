@@ -392,6 +392,33 @@ public class CMAESOptimizerTest {
     }
 
     /**
+     * A negative "checkFeasableCount" must not leave the offspring
+     * uninitialized (NullPointerException).
+     */
+    @Test
+    public void testNegativeCheckFeasableCount() {
+        final CMAESOptimizer optimizer
+            = new CMAESOptimizer(30000, 0, true, 10,
+                                 -1, new MersenneTwister(12345), false, null);
+        final MultivariateFunction fitnessFunction = new MultivariateFunction() {
+                public double value(double[] parameters) {
+                    final double target = 1;
+                    final double error = target - parameters[0];
+                    return error * error;
+                }
+            };
+
+        final double[] result = optimizer.optimize(new MaxEval(10000),
+                                                   new ObjectiveFunction(fitnessFunction),
+                                                   GoalType.MINIMIZE,
+                                                   SimpleBounds.unbounded(1),
+                                                   new CMAESOptimizer.PopulationSize(5),
+                                                   new CMAESOptimizer.Sigma(new double[] { 1 }),
+                                                   new InitialGuess(new double[] { 0 })).getPoint();
+        Assert.assertEquals(1, result[0], 1e-3);
+    }
+
+    /**
      * Cf. MATH-867
      */
     @Test

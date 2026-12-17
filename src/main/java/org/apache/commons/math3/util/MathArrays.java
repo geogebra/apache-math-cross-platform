@@ -211,17 +211,19 @@ public class MathArrays {
      *
      * @param p1 the first point
      * @param p2 the second point
-     * @return the L<sub>1</sub> distance between the two points
+     * @return the L<sub>1</sub> distance between the two points, or
+     * {@link Integer#MAX_VALUE} if the distance is too large to be
+     * represented as an {@code int}
      * @throws DimensionMismatchException if the array lengths differ.
      */
     public static int distance1(int[] p1, int[] p2)
     throws DimensionMismatchException {
         checkEqualLength(p1, p2);
-        int sum = 0;
+        long sum = 0;
         for (int i = 0; i < p1.length; i++) {
-            sum += Math.abs(p1[i] - p2[i]);
+            sum += Math.abs((long) p1[i] - p2[i]);
         }
-        return sum;
+        return sum > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) sum;
     }
 
     /**
@@ -297,17 +299,19 @@ public class MathArrays {
      *
      * @param p1 the first point
      * @param p2 the second point
-     * @return the L<sub>&infin;</sub> distance between the two points
+     * @return the L<sub>&infin;</sub> distance between the two points, or
+     * {@link Integer#MAX_VALUE} if the distance is too large to be
+     * represented as an {@code int}
      * @throws DimensionMismatchException if the array lengths differ.
      */
     public static int distanceInf(int[] p1, int[] p2)
     throws DimensionMismatchException {
         checkEqualLength(p1, p2);
-        int max = 0;
+        long max = 0;
         for (int i = 0; i < p1.length; i++) {
-            max = Math.max(max, Math.abs(p1[i] - p2[i]));
+            max = Math.max(max, Math.abs((long) p1[i] - p2[i]));
         }
-        return max;
+        return max > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) max;
     }
 
     /**

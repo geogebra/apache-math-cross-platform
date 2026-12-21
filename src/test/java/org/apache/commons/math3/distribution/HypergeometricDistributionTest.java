@@ -394,13 +394,44 @@ public class HypergeometricDistributionTest extends IntegerDistributionAbstractT
             1e-12);
     }
 
-    /** survivalProbability(x - 1) is P(X >= x), i.e. upperCumulativeProbability(x). */
+    /**
+     * survivalProbability(x) is P(X >= x + 1), summed over the upper tail
+     * (upperCumulativeProbability(x + 1)) from the mode
+     * floor((n + 1) (K + 1) / (N + 2)) upwards, and 1 - cumulativeProbability(x)
+     * below the mode, where the survival probability is at least about 1/2.
+     * Below the mode the cost is O(x - lower bound), not O(upper bound - x).
+     */
     @Test
-    public void testSurvivalProbabilityMatchesUpperCumulativeProbability() {
-        final HypergeometricDistribution dist = new HypergeometricDistribution(500, 70, 300);
-        for (int x = 1; x <= 70; x++) {
-            Assert.assertEquals(dist.upperCumulativeProbability(x), dist.survivalProbability(x - 1), 0.0);
+    public void testSurvivalProbabilityModeSwitch() {
+        final int[][] params = {{500, 70, 300}, {1000, 100, 200}, {100, 99, 50}, {100, 1, 50}, {57, 21, 13}};
+        for (final int[] np : params) {
+            final HypergeometricDistribution dist = new HypergeometricDistribution(np[0], np[1], np[2]);
+            final int mode = (int) Math.floor((np[2] + 1.0) * (np[1] + 1.0) / (np[0] + 2.0));
+            final String msg = "N=" + np[0] + " K=" + np[1] + " n=" + np[2];
+            for (int x = dist.getSupportLowerBound(); x < dist.getSupportUpperBound(); x++) {
+                final double expected = x < mode ?
+                    1 - dist.cumulativeProbability(x) :
+                    dist.upperCumulativeProbability(x + 1);
+                Assert.assertEquals(msg + " x=" + x, expected, dist.survivalProbability(x), 0.0);
+                Assert.assertTrue(msg + " x=" + x,
+                                  dist.survivalProbability(x) <= dist.survivalProbability(x - 1));
+            }
         }
+    }
+
+    /**
+     * A wide support: the survival probability just above the lower bound is
+     * 1 - P(X <= 1) with P(X <= 1) about 10^-3010283 (log10 of the masses at 0
+     * and 1 computed with mpmath at 30 digits: -3010296.36 and -3010282.96),
+     * so it rounds to exactly 1. Summing the 5e6 upper tail masses instead gave
+     * 0.9999999999999949 (and took O(5e6) evaluations).
+     */
+    @Test
+    public void testSurvivalProbabilityWideSupportBelowMode() {
+        final HypergeometricDistribution dist = new HypergeometricDistribution(10000000, 5000000, 5000000);
+        Assert.assertEquals(1.0, dist.survivalProbability(0), 0.0);
+        Assert.assertEquals(1.0, dist.survivalProbability(1), 0.0);
+        Assert.assertEquals(1 - dist.cumulativeProbability(1000), dist.survivalProbability(1000), 0.0);
     }
 
     @Test

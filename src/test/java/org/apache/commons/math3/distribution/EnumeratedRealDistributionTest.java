@@ -162,6 +162,46 @@ public class EnumeratedRealDistributionTest {
     }
 
     /**
+     * n equal masses on 1..n: P(X > n - k) = k / n, so the inverse survival
+     * probability at p = k / n is n - k, as the inverse cumulative probability
+     * at 1 - p. The masses 1 / n and p are rounded to doubles, so the tail sum
+     * can come out an ulp or two above p; that must still count as a tie.
+     */
+    @Test
+    public void testInverseSurvivalProbabilityTies() {
+        for (final int n : new int[] {3, 10, 1000, 20000}) {
+            final double[] singletons = new double[n];
+            final double[] probabilities = new double[n];
+            for (int i = 0; i < n; i++) {
+                // given in decreasing order
+                singletons[i] = n - i;
+                probabilities[i] = 1.0 / n;
+            }
+            final EnumeratedRealDistribution dist =
+                new EnumeratedRealDistribution(null, singletons, probabilities);
+            for (int k = 0; k <= n; k++) {
+                final double p = (double) k / n;
+                Assert.assertEquals("n=" + n + " p=" + p, Math.max(1, n - k),
+                                    dist.inverseSurvivalProbability(p), 0);
+                // between the ties
+                if (k < n) {
+                    Assert.assertEquals("n=" + n + " p=" + p + "+", n - k,
+                                        dist.inverseSurvivalProbability((k + 0.5) / n), 0);
+                }
+            }
+        }
+        final double[] singletons = new double[1000];
+        final double[] probabilities = new double[1000];
+        for (int i = 0; i < 1000; i++) {
+            singletons[i] = i + 1;
+            probabilities[i] = 1;
+        }
+        final EnumeratedRealDistribution dist = new EnumeratedRealDistribution(null, singletons, probabilities);
+        Assert.assertEquals(700, dist.inverseSurvivalProbability(0.3), 0);
+        Assert.assertEquals(700, dist.inverseCumulativeProbability(0.7), 0);
+    }
+
+    /**
      * Tests if the distribution returns proper mean value.
      */
     @Test

@@ -33,6 +33,7 @@ import org.apache.commons.math3.exception.OutOfRangeException;
 import org.apache.commons.math3.random.RandomGenerator;
 import org.apache.commons.math3.random.Well19937c;
 import org.apache.commons.math3.util.Pair;
+import org.apache.commons.math3.util.Precision;
 
 /**
  * <p>Implementation of a real-valued {@link EnumeratedDistribution}.
@@ -242,29 +243,45 @@ public class EnumeratedRealDistribution extends AbstractRealDistribution {
      *
      * Sums the probabilities of the singletons above {@code x}, so small
      * upper-tail probabilities are not lost to {@code 1 - cumulativeProbability(x)}.
+     * The sum runs from the largest singleton down with compensated
+     * (Neumaier) summation and is divided by the compensated sum of all
+     * probabilities: the probabilities are normalized with a rounded sum, so
+     * they add up to 1 only within about {@code n} ulps, and the ratio removes
+     * that common scale error. This is the tail used by
+     * {@link #inverseSurvivalProbability(double)}.
      *
      * @since 3.6.5
      */
     @Override
     public double survivalProbability(final double x) {
-        double probability = 0;
-
-        for (final Pair<Double, Double> sample : innerDistribution.getPmf()) {
+        // The constructors keep the singletons in increasing order: from the
+        // end of the list the masses come in the order of inverseSurvivalProbability.
+        final List<Pair<Double, Double>> pmf = innerDistribution.getPmf();
+        final double[] tail = new double[2];
+        final double[] total = new double[2];
+        for (int i = pmf.size() - 1; i >= 0; i--) {
+            final Pair<Double, Double> sample = pmf.get(i);
+            final double mass = sample.getValue();
             if (sample.getKey() > x) {
-                probability += sample.getValue();
+                add(tail, mass);
             }
+            add(total, mass);
         }
-
-        return probability;
+        return (tail[0] + tail[1]) / (total[0] + total[1]);
     }
 
     /**
      * {@inheritDoc}
      *
      * Returns the smallest singleton {@code x} of positive probability with
-     * {@code survivalProbability(x) <= p}; unlike
+     * {@code survivalProbability(x) <= p}, where a survival probability above
+     * {@code p} by no more than {@code 8 * 2^-53} relative counts as equal to
+     * {@code p}: probabilities such as {@code 1 / n} and {@code p = k / n}
+     * are rounded to doubles, so a tail that equals {@code p} mathematically
+     * can be computed an ulp or two above it. Unlike
      * {@link #inverseCumulativeProbability(double)} this does not depend on
-     * the order of the singletons.
+     * the order of the singletons. The tails are accumulated in one pass from
+     * the largest singleton down, as in {@link #survivalProbability(double)}.
      *
      * @since 3.6.5
      */
@@ -274,15 +291,48 @@ public class EnumeratedRealDistribution extends AbstractRealDistribution {
             throw new OutOfRangeException(p, 0, 1);
         }
 
+        final List<Pair<Double, Double>> pmf = innerDistribution.getPmf();
+        final double[] total = new double[2];
+        for (int i = pmf.size() - 1; i >= 0; i--) {
+            add(total, pmf.get(i).getValue());
+        }
+        final double sum = total[0] + total[1];
+        final double limit = p + 8 * Precision.EPSILON * p;
+
+        // The constructors keep the singletons in increasing order: equal
+        // singletons are adjacent, and the tail above a singleton is the sum
+        // of the masses after it.
+        final double[] tail = new double[2];
         double x = Double.POSITIVE_INFINITY;
-        for (final Pair<Double, Double> sample : innerDistribution.getPmf()) {
-            final double key = sample.getKey();
-            if (sample.getValue() > 0 && key < x && survivalProbability(key) <= p) {
+        int i = pmf.size() - 1;
+        while (i >= 0 && (tail[0] + tail[1]) / sum <= limit) {
+            final double key = pmf.get(i).getKey();
+            boolean positive = false;
+            do {
+                final double mass = pmf.get(i).getValue();
+                positive |= mass > 0;
+                add(tail, mass);
+                i--;
+            } while (i >= 0 && pmf.get(i).getKey() == key);
+            if (positive) {
                 x = key;
             }
         }
 
         return x;
+    }
+
+    /**
+     * Adds a non-negative term to a compensated (Neumaier) sum of
+     * non-negative terms.
+     *
+     * @param sum running sum in {@code sum[0]} and its compensation in {@code sum[1]}
+     * @param term non-negative term
+     */
+    private static void add(final double[] sum, final double term) {
+        final double t = sum[0] + term;
+        sum[1] += sum[0] >= term ? (sum[0] - t) + term : (term - t) + sum[0];
+        sum[0] = t;
     }
 
     /**

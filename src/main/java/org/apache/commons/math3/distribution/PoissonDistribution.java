@@ -206,6 +206,31 @@ public class PoissonDistribution extends AbstractIntegerDistribution {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * Computed directly as the regularized lower incomplete gamma function
+     * {@code P(x + 1, mean)} without forming {@code 1 - cdf}, and as
+     * {@code -expm1(-mean)} for {@code x = 0} (ported from Commons Statistics).
+     * The series uses the epsilon and maximum number of iterations of this
+     * instance, like {@link #cumulativeProbability(int)}.
+     */
+    @Override
+    public double survivalProbability(int x) {
+        if (x < 0) {
+            return 1;
+        }
+        if (x == Integer.MAX_VALUE) {
+            return 0;
+        }
+        if (x == 0) {
+            // 1 - exp(-mean)
+            return -Math.expm1(-mean);
+        }
+        return Gamma.regularizedGammaP((double) x + 1, mean, epsilon,
+                                       maxIterations);
+    }
+
+    /**
      * Calculates the Poisson distribution function using a normal
      * approximation. The {@code N(mean, sqrt(mean))} distribution is used
      * to approximate the Poisson distribution. The computation uses

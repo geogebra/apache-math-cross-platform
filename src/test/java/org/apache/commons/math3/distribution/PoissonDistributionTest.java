@@ -243,4 +243,69 @@ public class PoissonDistributionTest extends IntegerDistributionAbstractTest {
         Assert.assertEquals(dist.getNumericalMean(), 11.23, tol);
         Assert.assertEquals(dist.getNumericalVariance(), 11.23, tol);
     }
+    // -------------- survival function (ported from Commons Statistics)
+
+    /** Body values: reference values computed with mpmath (50 digits) at the exact double mean. */
+    @Test
+    public void testSurvivalProbabilityBody() {
+        final PoissonDistribution dist = new PoissonDistribution(5.0);
+        verifySurvivalProbabilities(dist,
+            new int[] {-1, 0, 1, 5, 10},
+            new double[] {1, 9.932620530009145329e-1, 9.5957231800548719742e-1,
+                          3.8403934516693688292e-1, 1.3695268598382938221e-2},
+            1e-13);
+        for (int x = -1; x <= 30; x++) {
+            Assert.assertEquals(1.0, dist.survivalProbability(x) + dist.cumulativeProbability(x), 1e-14);
+        }
+        // Commons Statistics test.poisson.1.properties
+        verifyInverseSurvivalProbabilities(new PoissonDistribution(4.0),
+            new double[] {1, 0.981684361114, 0.98168436111, 0.908421805559, 0.908421805555,
+                          0.761896694448, 0.761896694444},
+            new int[] {0, 0, 1, 1, 2, 2, 3});
+    }
+
+    /**
+     * Upper tail values where 1 - cdf loses all digits. Values for mean 4, 1, 10 and 0.75
+     * from Commons Statistics test.poisson.1-4.properties, values for mean 5 and the
+     * last value for mean 0.75 computed with mpmath (50 digits).
+     */
+    @Test
+    public void testSurvivalProbabilityUpperTail() {
+        verifySurvivalProbabilities(new PoissonDistribution(4.0),
+            new int[] {30, 32}, new double[] {1.17324354314644421629e-17, 1.76301746878759321086e-19}, 1e-12);
+        verifySurvivalProbabilities(new PoissonDistribution(1.0),
+            new int[] {25, 27}, new double[] {9.47227038525104061999e-28, 1.24964392931757375040e-30}, 1e-12);
+        verifySurvivalProbabilities(new PoissonDistribution(10.0),
+            new int[] {55, 60}, new double[] {7.73802024585487637209e-24, 1.06582832765798891240e-27}, 1e-12);
+        verifySurvivalProbabilities(new PoissonDistribution(0.75),
+            new int[] {17, 19, 100},
+            new double[] {4.33007290658786951353e-19, 6.38479788831350809173e-22, 1.2143576728386423778e-173},
+            1e-12);
+        verifySurvivalProbabilities(new PoissonDistribution(5.0),
+            new int[] {20, 30, 60, 100, 200},
+            new double[] {8.1092504598881722532e-8, 4.5177416939830655066e-15, 6.261195500180368118e-44,
+                          2.9647648771642057579e-92, 1.3561181558840551793e-239},
+            1e-12);
+    }
+
+    @Test
+    public void testSurvivalProbabilitySupportBounds() {
+        final PoissonDistribution dist = new PoissonDistribution(1e-20);
+        Assert.assertEquals(1.0, dist.survivalProbability(Integer.MIN_VALUE), 0.0);
+        Assert.assertEquals(1.0, dist.survivalProbability(-1), 0.0);
+        // P(X > 0) = 1 - exp(-mean) = mean for a tiny mean
+        Assert.assertEquals(1e-20, dist.survivalProbability(0), 1e-36);
+        Assert.assertEquals(0.0, dist.survivalProbability(Integer.MAX_VALUE), 0.0);
+        Assert.assertEquals(0.0, new PoissonDistribution(5.0).survivalProbability(Integer.MAX_VALUE), 0.0);
+    }
+
+    @Test
+    public void testInverseSurvivalProbabilityRoundTrip() {
+        final PoissonDistribution dist = new PoissonDistribution(5.0);
+        verifyInverseSurvivalRoundTrip(dist, 0, 200);
+        verifyInverseSurvivalDefinition(dist, 1e-20, 1e-100, 1e-300, 0.3, 0.9);
+        Assert.assertEquals(60, dist.inverseSurvivalProbability(6.3e-44));
+        Assert.assertEquals(61, dist.inverseSurvivalProbability(6.2e-44));
+        verifyInverseSurvivalRoundTrip(new PoissonDistribution(1000.0), 800, 1500);
+    }
 }

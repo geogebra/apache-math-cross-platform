@@ -180,6 +180,79 @@ public class CauchyDistribution extends AbstractRealDistribution {
         return ret;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * Commons Statistics computes {@code 0.5 + atan(-(x - median) / scale) / pi},
+     * which cancels in the upper tail (relative error about 1e-6 at
+     * {@code P = 1e-10}). Above the median this uses the equivalent
+     * {@code atan(scale / (x - median)) / pi} instead, which keeps the
+     * relative accuracy.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        final double z = (x - median) / scale;
+        if (z > 0) {
+            return Math.atan(1 / z) / Math.PI;
+        }
+        return 0.5 + Math.atan(-z) / Math.PI;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code median + scale * cot(pi p)}, evaluated without
+     * cancellation of the digits of {@code p}. Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(double p) throws OutOfRangeException {
+        if (p < 0 || p > 1) {
+            throw new OutOfRangeException(p, 0, 1);
+        } else if (p == 1) {
+            return Double.NEGATIVE_INFINITY;
+        } else if (p == 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return median - scale * tailTangent(p);
+    }
+
+    /**
+     * Computes {@code tan(pi (p - 1/2))} without the cancellation of the
+     * digits of {@code p} in {@code p - 1/2}. Ported from Commons Statistics.
+     *
+     * @param p probability in {@code (0, 1)}
+     * @return {@code tan(pi (p - 1/2))}
+     */
+    private static double tailTangent(double p) {
+        // The tangent is exactly zero at the median; this also avoids the rounding
+        // of pi (p - 1/2) to a non-zero value.
+        if (p == 0.5) {
+            return 0;
+        }
+        // Assume p != 1/2; the two branches agree at the rounding of pi p.
+        return p < 0.5 ?
+            -cotPi(p) :
+            cotPi(1 - p);
+    }
+
+    /**
+     * Computes {@code cot(pi x)} for {@code x} in {@code (0, 1)}.
+     * Ported from Commons Statistics.
+     *
+     * @param x argument
+     * @return {@code cot(pi x)}
+     */
+    private static double cotPi(double x) {
+        final double px = Math.PI * x;
+        return px < 0.5 ?
+            1 / Math.tan(px) :
+            Math.cos(px) / Math.sin(px);
+    }
+
     /** {@inheritDoc} */
     @Override
     protected double getSolverAbsoluteAccuracy() {

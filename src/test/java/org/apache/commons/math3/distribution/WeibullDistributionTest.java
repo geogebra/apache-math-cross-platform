@@ -122,4 +122,33 @@ public class WeibullDistributionTest extends RealDistributionAbstractTest {
                 Math.exp(Gamma.logGamma(1 + (2 / 10.4))) -
                 (dist.getNumericalMean() * dist.getNumericalMean()), tol);
     }
+
+    /** Survival values computed with mpmath at 50 digits as exp(-(x / 2)^1.5). */
+    @Test
+    public void testSurvivalProbability() {
+        final WeibullDistribution dist = new WeibullDistribution(1.5, 2);
+        final double[] x = {1, 10, 50, 80};
+        final double[] sf = {0.70218850132655959624, 0.000013945692377873929702,
+                             5.1664206328378609803e-55, 1.3527606304030479609e-110};
+        for (int i = 0; i < x.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 1e-13);
+        }
+        SurvivalTestUtils.assertSurvivalPlusCumulativeIsOne(dist, x, 1e-15);
+        Assert.assertEquals(1, dist.survivalProbability(0), 0);
+        Assert.assertEquals(0, dist.survivalProbability(Double.POSITIVE_INFINITY), 0);
+    }
+
+    /** Inverse survival values computed with mpmath at 50 digits as 2 (-log(p))^(1 / 1.5). */
+    @Test
+    public void testInverseSurvivalProbability() {
+        final WeibullDistribution dist = new WeibullDistribution(1.5, 2);
+        final double[] p = {0.9, 1e-20, 1e-300};
+        final double[] x = {0.44615105127383408918, 25.69569992378428584, 156.28643735409605024};
+        for (int i = 0; i < p.length; i++) {
+            SurvivalTestUtils.assertRelative("p=" + p[i], x[i], dist.inverseSurvivalProbability(p[i]), 1e-15);
+        }
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+        Assert.assertEquals(0, dist.inverseSurvivalProbability(1), 0);
+        SurvivalTestUtils.assertRoundTrip(dist, new double[] {1, 10, 50, 80}, 1e-14, 0);
+    }
 }

@@ -68,5 +68,32 @@ public class LogisticsDistributionTest extends RealDistributionAbstractTest {
         };
     }
 
-}
+    /** Survival values computed with mpmath at 50 digits as 1 / (1 + exp((x - 1) / 0.5)). */
+    @Test
+    public void testSurvivalProbability() {
+        final LogisticDistribution dist = new LogisticDistribution(1, 0.5);
+        final double[] x = {-3, 1, 5, 20, 300};
+        final double[] sf = {0.9996646498695335219, 0.5, 0.00033535013046647810388,
+                             3.1391327920480295302e-17, 1.9583928814561275212e-260};
+        for (int i = 0; i < x.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 1e-13);
+        }
+        SurvivalTestUtils.assertSurvivalPlusCumulativeIsOne(dist, x, 1e-15);
+        Assert.assertEquals(0, dist.survivalProbability(Double.POSITIVE_INFINITY), 0);
+        Assert.assertEquals(1, dist.survivalProbability(Double.NEGATIVE_INFINITY), 0);
+    }
 
+    /** Inverse survival values computed with mpmath at 50 digits as 1 - 0.5 log(p / (1 - p)). */
+    @Test
+    public void testInverseSurvivalProbability() {
+        final LogisticDistribution dist = new LogisticDistribution(1, 0.5);
+        final double[] p = {0.9, 1e-20, 1e-300};
+        final double[] x = {-0.098612288668109814753, 24.025850929940456868, 346.38776394910685259};
+        for (int i = 0; i < p.length; i++) {
+            SurvivalTestUtils.assertRelative("p=" + p[i], x[i], dist.inverseSurvivalProbability(p[i]), 1e-14);
+        }
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, dist.inverseSurvivalProbability(1), 0);
+        SurvivalTestUtils.assertRoundTrip(dist, new double[] {1, 5, 20, 300}, 1e-14, 0);
+    }
+}

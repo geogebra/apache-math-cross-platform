@@ -132,4 +132,37 @@ public class ExponentialDistributionTest extends RealDistributionAbstractTest {
         Assert.assertEquals(dist.getNumericalMean(), 10.5d, tol);
         Assert.assertEquals(dist.getNumericalVariance(), 10.5d * 10.5d, tol);
     }
+
+    /** Survival values computed with mpmath at 50 digits as exp(-x / 2). */
+    @Test
+    public void testSurvivalProbability() {
+        final ExponentialDistribution dist = new ExponentialDistribution(2);
+        final double[] x = {1, 10, 100, 1000};
+        final double[] sf = {0.6065306597126334236, 0.0067379469990854670966,
+                             1.928749847963917783e-22, 7.1245764067412855315e-218};
+        for (int i = 0; i < x.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 1e-15);
+        }
+        SurvivalTestUtils.assertSurvivalPlusCumulativeIsOne(dist, x, 1e-15);
+        Assert.assertEquals(1, dist.survivalProbability(0), 0);
+        Assert.assertEquals(1, dist.survivalProbability(-1), 0);
+        Assert.assertEquals(0, dist.survivalProbability(Double.POSITIVE_INFINITY), 0);
+    }
+
+    /** Inverse survival values computed with mpmath at 50 digits as -2 log(p). */
+    @Test
+    public void testInverseSurvivalProbability() {
+        final ExponentialDistribution dist = new ExponentialDistribution(2);
+        final double[] p = {0.9, 1e-20, 1e-300};
+        final double[] x = {0.21072103131565255311, 92.10340371976182747, 1381.5510557964274104};
+        for (int i = 0; i < p.length; i++) {
+            SurvivalTestUtils.assertRelative("p=" + p[i], x[i], dist.inverseSurvivalProbability(p[i]), 1e-15);
+        }
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+        // 0 - 0.0 avoids returning -0.0.
+        Assert.assertEquals(0.0, dist.inverseSurvivalProbability(1), 0);
+        Assert.assertEquals(Double.doubleToLongBits(0.0),
+                            Double.doubleToLongBits(dist.inverseSurvivalProbability(1)));
+        SurvivalTestUtils.assertRoundTrip(dist, new double[] {1, 10, 100, 1000}, 1e-15, 0);
+    }
 }

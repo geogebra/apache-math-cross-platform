@@ -122,6 +122,38 @@ public class LogisticDistribution extends AbstractRealDistribution {
         return s * Math.log(p / (1.0 - p)) + mu;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code 1 / (1 + exp((x - mu) / s))}. Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        double z = 1 / s * (x - mu);
+        return 1.0 / (1.0 + Math.exp(z));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code mu - s * log(p / (1 - p))}. Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0.0, 1.0);
+        } else if (p == 1) {
+            return getSupportLowerBound();
+        } else if (p == 0) {
+            return getSupportUpperBound();
+        }
+        return s * -Math.log(p / (1.0 - p)) + mu;
+    }
+
     /** {@inheritDoc} */
     public double getNumericalMean() {
         return mu;

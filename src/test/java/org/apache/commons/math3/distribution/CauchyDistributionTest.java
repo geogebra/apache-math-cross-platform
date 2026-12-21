@@ -117,4 +117,43 @@ public class CauchyDistributionTest extends RealDistributionAbstractTest {
         Assert.assertTrue(Double.isNaN(dist.getNumericalMean()));
         Assert.assertTrue(Double.isNaN(dist.getNumericalVariance()));
     }
+
+    /**
+     * Survival values computed with mpmath at 50 digits as
+     * atan(scale / (x - median)) / pi for x > median (0.5 + atan((median - x) / scale) / pi
+     * otherwise) at the exact double arguments.
+     */
+    @Test
+    public void testSurvivalProbability() {
+        final CauchyDistribution dist = new CauchyDistribution(1.2, 2.1);
+        final double[] x = {-5, 1.2, 5, 1e5, 1e10, 1e300};
+        final double[] sf = {0.89604590069389015923, 0.5, 0.16070236575140894486,
+                             6.6845878239308453534e-6, 6.6845076106617452982e-11,
+                             6.684507609859604034e-301};
+        for (int i = 0; i < x.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 1e-15);
+        }
+        SurvivalTestUtils.assertSurvivalPlusCumulativeIsOne(dist, x, 1e-15);
+        Assert.assertEquals(0, dist.survivalProbability(Double.POSITIVE_INFINITY), 0);
+        Assert.assertEquals(1, dist.survivalProbability(Double.NEGATIVE_INFINITY), 0);
+    }
+
+    /**
+     * Inverse survival values computed with mpmath at 50 digits as
+     * median + scale * cot(pi p) for the exact double p.
+     */
+    @Test
+    public void testInverseSurvivalProbability() {
+        final CauchyDistribution dist = new CauchyDistribution(1.2, 2.1);
+        final double[] p = {0.9, 0.5, 0.1, 1e-10, 1e-20, 1e-300};
+        final double[] x = {-5.2631354280680339972, 1.2, 7.6631354280680319908,
+                            6684507611.0596041413, 66845076098596047518.0,
+                            6.6845076098596042175e+299};
+        for (int i = 0; i < p.length; i++) {
+            SurvivalTestUtils.assertRelative("p=" + p[i], x[i], dist.inverseSurvivalProbability(p[i]), 1e-15);
+        }
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, dist.inverseSurvivalProbability(1), 0);
+        SurvivalTestUtils.assertRoundTrip(dist, new double[] {1.2, 5, 1e5, 1e10, 1e300}, 1e-15, 0);
+    }
 }

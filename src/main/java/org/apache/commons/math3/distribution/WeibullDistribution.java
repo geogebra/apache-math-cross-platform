@@ -239,6 +239,41 @@ public class WeibullDistribution extends AbstractRealDistribution {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code exp(-(x / scale)^shape)}. Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        if (x <= 0.0) {
+            return 1.0;
+        }
+        return Math.exp(-Math.pow(x / scale, shape));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code scale * (-log(p))^(1 / shape)}. Ported from
+     * Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0.0, 1.0);
+        } else if (p == 1) {
+            return 0.0;
+        } else if (p == 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return scale * Math.pow(-Math.log(p), 1.0 / shape);
+    }
+
+    /**
      * Return the absolute accuracy setting of the solver used to estimate
      * inverse cumulative probabilities.
      *

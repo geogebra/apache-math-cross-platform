@@ -227,6 +227,25 @@ public class HypergeometricDistribution extends AbstractIntegerDistribution {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * Computed by summing the probability masses of the upper tail
+     * directly, from the support upper bound down to {@code x + 1}, i.e.
+     * {@code upperCumulativeProbability(x + 1)} (the upper tail summation of
+     * Commons Statistics), without forming {@code 1 - cdf}.
+     */
+    @Override
+    public double survivalProbability(int x) {
+        if (x < getSupportLowerBound()) {
+            return 1.0;
+        } else if (x >= getSupportUpperBound()) {
+            return 0.0;
+        }
+        // P(X > x) = P(X >= x + 1); x + 1 cannot overflow as x < upper bound
+        return upperCumulativeProbability(x + 1);
+    }
+
+    /**
      * For this distribution, {@code X}, this method returns {@code P(X >= x)}.
      *
      * @param x Value at which the CDF is evaluated.

@@ -347,4 +347,81 @@ public class HypergeometricDistributionTest extends IntegerDistributionAbstractT
             Assert.assertTrue("sample=" + sample, sample <= n);
         }
     }
+    // -------------- survival function (ported from Commons Statistics)
+
+    /** Inverse values from Commons Statistics test.hypergeometric.1-5.properties. */
+    @Test
+    public void testSurvivalProbabilityBody() {
+        final HypergeometricDistribution dist = new HypergeometricDistribution(10, 5, 5);
+        // exact values: sf = 1, 251/252, 113/126, 1/2, 13/126, 1/252, 0, 0
+        verifySurvivalProbabilities(dist,
+            new int[] {-1, 0, 1, 2, 3, 4, 5, 10},
+            new double[] {1, 251.0 / 252, 113.0 / 126, 0.5, 13.0 / 126, 1.0 / 252, 0, 0},
+            1e-14);
+        verifyInverseSurvivalProbabilities(dist,
+            new double[] {1, 0.999, 0.990, 0.975, 0.950, 0.900, 0.001, 0.010, 0.025, 0.050, 0.100, 0},
+            new int[] {0, 0, 1, 1, 1, 1, 5, 4, 4, 4, 4, 5});
+        verifyInverseSurvivalProbabilities(new HypergeometricDistribution(5, 5, 3),
+            new double[] {0.9, 0.5}, new int[] {3, 3});
+        verifyInverseSurvivalProbabilities(new HypergeometricDistribution(5, 0, 3),
+            new double[] {0.9, 0.5}, new int[] {0, 0});
+        verifyInverseSurvivalProbabilities(new HypergeometricDistribution(5, 3, 5),
+            new double[] {0.9, 0.5}, new int[] {3, 3});
+        verifyInverseSurvivalProbabilities(new HypergeometricDistribution(5, 3, 0),
+            new double[] {0.9, 0.5}, new int[] {0, 0});
+        final HypergeometricDistribution big = new HypergeometricDistribution(500, 70, 300);
+        for (int x = -1; x <= 71; x++) {
+            Assert.assertEquals(1.0, big.survivalProbability(x) + big.cumulativeProbability(x), 1e-14);
+        }
+    }
+
+    /**
+     * Upper tail values where 1 - cdf loses all digits. Values for x = 68, 69 are the
+     * R values used by Commons Statistics; the others computed with exact rational
+     * arithmetic (Python fractions).
+     */
+    @Test
+    public void testSurvivalProbabilityUpperTail() {
+        verifySurvivalProbabilities(new HypergeometricDistribution(500, 70, 300),
+            new int[] {10, 40, 50, 60, 68, 69},
+            new double[] {9.9999999999999997594e-1, 6.5530553597991314889e-1, 1.1546409555995733687e-2,
+                          1.1428832895999746521e-7, 4.570379934029859e-16, 7.4187180434325268e-18},
+            1e-13);
+        verifySurvivalProbabilities(new HypergeometricDistribution(1000, 100, 200),
+            new int[] {20, 40, 60, 80, 99},
+            new double[] {4.3940947123220766446e-1, 2.7409869765653699017e-7, 9.0753392044019070569e-22,
+                          3.783616920798665837e-45, 1.4181329471659115907e-81},
+            1e-12);
+    }
+
+    /** survivalProbability(x - 1) is P(X >= x), i.e. upperCumulativeProbability(x). */
+    @Test
+    public void testSurvivalProbabilityMatchesUpperCumulativeProbability() {
+        final HypergeometricDistribution dist = new HypergeometricDistribution(500, 70, 300);
+        for (int x = 1; x <= 70; x++) {
+            Assert.assertEquals(dist.upperCumulativeProbability(x), dist.survivalProbability(x - 1), 0.0);
+        }
+    }
+
+    @Test
+    public void testSurvivalProbabilitySupportBounds() {
+        // support [20, 50]
+        final HypergeometricDistribution dist = new HypergeometricDistribution(100, 50, 70);
+        Assert.assertEquals(20, dist.getSupportLowerBound());
+        Assert.assertEquals(50, dist.getSupportUpperBound());
+        Assert.assertEquals(1.0, dist.survivalProbability(Integer.MIN_VALUE), 0.0);
+        Assert.assertEquals(1.0, dist.survivalProbability(19), 0.0);
+        Assert.assertEquals(dist.probability(50), dist.survivalProbability(49), 0.0);
+        Assert.assertEquals(0.0, dist.survivalProbability(50), 0.0);
+        Assert.assertEquals(0.0, dist.survivalProbability(Integer.MAX_VALUE), 0.0);
+    }
+
+    @Test
+    public void testInverseSurvivalProbabilityRoundTrip() {
+        final HypergeometricDistribution dist = new HypergeometricDistribution(1000, 100, 200);
+        verifyInverseSurvivalRoundTrip(dist, 0, 100);
+        verifyInverseSurvivalDefinition(dist, 1e-20, 1e-50, 1e-80, 0.3, 0.9);
+        Assert.assertEquals(80, dist.inverseSurvivalProbability(3.8e-45));
+        Assert.assertEquals(81, dist.inverseSurvivalProbability(3.7e-45));
+    }
 }

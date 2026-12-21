@@ -355,6 +355,54 @@ public class AbstractRealDistributionTest {
         Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
     }
 
+    /**
+     * A distribution with an atom of mass 1/2 at its support lower bound 0 and
+     * the rest uniform on (0, 1]: for p >= P(X > 0) = 1/2 the inverse survival
+     * probability inf{x : P(X > x) <= p} is the lower bound.
+     */
+    @Test
+    public void testInverseSurvivalAtomAtLowerBound() {
+        final AbstractRealDistribution dist = new AbstractRealDistribution(null) {
+            private static final long serialVersionUID = 1L;
+
+            public double density(double x) {
+                return x > 0 && x <= 1 ? 0.5 : 0;
+            }
+            public double cumulativeProbability(double x) {
+                return x < 0 ? 0 : x >= 1 ? 1 : 0.5 + 0.5 * x;
+            }
+            public double getNumericalMean() {
+                return 0.25;
+            }
+            public double getNumericalVariance() {
+                return 7.0 / 48;
+            }
+            public double getSupportLowerBound() {
+                return 0;
+            }
+            public double getSupportUpperBound() {
+                return 1;
+            }
+            public boolean isSupportLowerBoundInclusive() {
+                return true;
+            }
+            public boolean isSupportUpperBoundInclusive() {
+                return true;
+            }
+            public boolean isSupportConnected() {
+                return true;
+            }
+        };
+        for (final double p : new double[] {1, 0.9, 0.5}) {
+            Assert.assertEquals("p=" + p, 0, dist.inverseSurvivalProbability(p), 0);
+        }
+        for (final double p : new double[] {0.4, 0.25, 1e-3}) {
+            // P(X > x) = 0.5 (1 - x) on (0, 1)
+            Assert.assertEquals("p=" + p, 1 - 2 * p, dist.inverseSurvivalProbability(p),
+                                dist.getSolverAbsoluteAccuracy());
+        }
+    }
+
     @Test
     public void testSurvivalProbabilityDefault() {
         // Without an override the survival function is 1 - cdf.

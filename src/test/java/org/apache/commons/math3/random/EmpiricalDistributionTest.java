@@ -788,4 +788,58 @@ public final class EmpiricalDistributionTest extends RealDistributionAbstractTes
             return new UniformRealDistribution(randomData.getRandomGenerator(), bStats.getMin(), bStats.getMax());
         }
     }
+
+    /**
+     * With atoms (constant within-bin kernels) the inverse survival function
+     * is inf{x : P(X > x) <= p}: it must land on the atoms, including the one
+     * at the support lower bound, as inverseCumulativeProbability(1 - p) does.
+     */
+    @Test
+    public void testInverseSurvivalProbabilityAtoms() {
+        final EmpiricalDistribution dist = new EmpiricalDistribution(5);
+        dist.load(new double[] {0, 0, 0, 10, 10, 10, 20, 20});
+        // P(X > 0) = 0.625, P(X > 10) = 0.25, P(X > 20) = 0
+        Assert.assertEquals(0.625, dist.survivalProbability(0), 0);
+        Assert.assertEquals(0.25, dist.survivalProbability(10), 0);
+        final double[] p = {1, 0.75, 0.7, 0.625, 0.5, 0.3, 0.25, 0.2, 1e-20, 0};
+        final double[] x = {0, 0, 0, 0, 10, 10, 10, 20, 20, 20};
+        for (int i = 0; i < p.length; i++) {
+            Assert.assertEquals("p=" + p[i], x[i], dist.inverseSurvivalProbability(p[i]), 0);
+        }
+
+        // P(X > 0) = 1 - 0.002 = 0.998, but 1 - 0.998 rounds to more than
+        // 0.002: inverseCumulativeProbability(1 - 0.998) is past the atom at 0
+        final double[] data = new double[1000];
+        Arrays.fill(data, 2, data.length, 10);
+        final EmpiricalDistribution small = new EmpiricalDistribution(2);
+        small.load(data);
+        Assert.assertEquals(0.998, small.survivalProbability(0), 0);
+        Assert.assertEquals(10, small.inverseCumulativeProbability(1 - 0.998), 0);
+        Assert.assertEquals(0, small.inverseSurvivalProbability(small.survivalProbability(0)), 0);
+        Assert.assertEquals(0, small.inverseSurvivalProbability(0.999), 0);
+        Assert.assertEquals(10, small.inverseSurvivalProbability(0.997), 0);
+        Assert.assertEquals(10, small.inverseSurvivalProbability(1e-300), 0);
+    }
+
+    /**
+     * The survival function of the empirical distribution is 1 - cdf, so the
+     * inverse survival function is the inverse cdf at 1 - p, up to the
+     * rounding of 1 - p.
+     */
+    @Test
+    public void testInverseSurvivalProbabilityMatchesInverseCumulative() {
+        final EmpiricalDistribution dist = new EmpiricalDistribution(10);
+        final RandomGenerator rng = new Well19937c(1000);
+        final double[] data = new double[1000];
+        for (int i = 0; i < data.length; i++) {
+            data[i] = rng.nextGaussian();
+        }
+        dist.load(data);
+        for (int i = 0; i <= 100; i++) {
+            final double p = i / 100.0;
+            final double expected = dist.inverseCumulativeProbability(1 - p);
+            Assert.assertEquals("p=" + p, expected, dist.inverseSurvivalProbability(p),
+                                1e-14 * (1 + Math.abs(expected)));
+        }
+    }
 }

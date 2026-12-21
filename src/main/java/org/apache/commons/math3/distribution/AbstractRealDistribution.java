@@ -261,7 +261,9 @@ implements RealDistribution, Serializable {
      * The default implementation returns
      * <ul>
      * <li>{@link #getSupportUpperBound()} for {@code p = 0},</li>
-     * <li>{@link #getSupportLowerBound()} for {@code p = 1},</li>
+     * <li>{@link #getSupportLowerBound()} for {@code p = 1}, and for any
+     * {@code p >= survivalProbability(getSupportLowerBound())} if that bound is
+     * finite (an atom at the lower bound),</li>
      * <li>otherwise the root of {@code survivalProbability(x) - p}, found with
      * the bracketing of {@link #inverseCumulativeProbability(double)} and a
      * Brent solver with absolute accuracy {@link #getSolverAbsoluteAccuracy()}.</li>
@@ -290,6 +292,14 @@ implements RealDistribution, Serializable {
         double upperBound = getSupportUpperBound();
         if (p == 0.0) {
             return upperBound;
+        }
+
+        // An atom at a finite support lower bound: the result is the smallest x
+        // with survivalProbability(x) <= p, and below the lower bound the
+        // survival probability is 1 > p. Without this the bracket below would
+        // not contain a sign change.
+        if (lowerBound != Double.NEGATIVE_INFINITY && survivalProbability(lowerBound) <= p) {
+            return lowerBound;
         }
 
         final double cp = 1.0 - p;

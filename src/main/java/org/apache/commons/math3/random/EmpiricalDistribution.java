@@ -714,6 +714,64 @@ public class EmpiricalDistribution extends AbstractRealDistribution {
 
     /**
      * {@inheritDoc}
+     *
+     * <p>The survival function of this distribution is
+     * {@code 1 - cumulativeProbability(x)}. This mirrors
+     * {@link #inverseCumulativeProbability(double)} with the bin search done
+     * on the survival function: it finds the first bin whose upper end has a
+     * survival probability of at most {@code p} (evaluated as in
+     * {@link #cumulativeProbability(double)}), and inverts the within-bin
+     * kernel at the mass of the bin that lies below the result, the survival
+     * probability at the lower end of the bin minus {@code p}. Like the inverse
+     * cdf it lands exactly on the atoms of bins with a constant kernel, where
+     * the root search of the default implementation would stop within its
+     * absolute accuracy of the jump, or fail to bracket an atom at the support
+     * lower bound; unlike {@code inverseCumulativeProbability(1 - p)} it does
+     * not pass an atom when {@code 1 - p} rounds up.</p>
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(final double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+
+        if (p == 1.0) {
+            return getSupportLowerBound();
+        }
+
+        if (p == 0.0) {
+            return getSupportUpperBound();
+        }
+
+        int i = 0;
+        while (i < binCount - 1 && 1 - (pBminus(i) + pB(i)) > p) {
+            i++;
+        }
+
+        final RealDistribution kernel = getKernel(binStats.get(i));
+        final double kB = kB(i);
+        final double[] binBounds = getUpperBounds();
+        final double lower = i == 0 ? min : binBounds[i - 1];
+        final double kBminus = kernel.cumulativeProbability(lower);
+        final double pB = pB(i);
+        final double pBminus = pBminus(i);
+        // At most pB: the bin search rounds differently
+        final double pCrit = Math.min((1 - pBminus) - p, pB);
+        if (pCrit <= 0) {
+            return lower;
+        }
+
+        final double cP = Math.min(kBminus + pCrit * kB / pB, 1);
+
+        return Precision.equals(cP, 1d) ?
+            kernel.inverseCumulativeProbability(1d) :
+            kernel.inverseCumulativeProbability(cP);
+    }
+
+    /**
+     * {@inheritDoc}
      * @since 3.1
      */
     public double getNumericalMean() {

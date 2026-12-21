@@ -81,6 +81,17 @@ public class ConstantRealDistributionTest extends RealDistributionAbstractTest {
     }
 
     @Test
+    public void testSurvival() {
+        ConstantRealDistribution dist = new ConstantRealDistribution(-1);
+        Assert.assertEquals(1, dist.survivalProbability(-1.5), 0);
+        Assert.assertEquals(0, dist.survivalProbability(-1), 0);
+        Assert.assertEquals(0, dist.survivalProbability(2), 0);
+        for (double p : new double[] {0, 1e-300, 0.5, 1}) {
+            Assert.assertEquals(-1, dist.inverseSurvivalProbability(p), 0);
+        }
+    }
+
+    @Test
     public void testSampling() {
         ConstantRealDistribution dist = new ConstantRealDistribution(0);
         for (int i = 0; i < 10; i++) {

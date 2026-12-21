@@ -26,6 +26,7 @@ import org.apache.commons.math3.exception.MathArithmeticException;
 import org.apache.commons.math3.exception.NotANumberException;
 import org.apache.commons.math3.exception.NotFiniteNumberException;
 import org.apache.commons.math3.exception.NotPositiveException;
+import org.apache.commons.math3.exception.OutOfRangeException;
 import org.apache.commons.math3.random.Well512a;
 import org.apache.commons.math3.util.FastMath;
 import org.apache.commons.math3.util.Pair;
@@ -125,6 +126,38 @@ public class EnumeratedRealDistributionTest {
         for (int p = 0; p < points.length; p++) {
             double probability = testDistribution.cumulativeProbability(points[p]);
             Assert.assertEquals(results[p], probability, 1e-10);
+        }
+    }
+
+    @Test
+    public void testSurvivalProbability() {
+        double[] points = new double[]{-2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0};
+        double[] results = new double[]{1, 0.8, 0.8, 0.8, 0.8, 0.3, 0.3, 0.3, 0.3, 0, 0};
+        for (int p = 0; p < points.length; p++) {
+            Assert.assertEquals(results[p], testDistribution.survivalProbability(points[p]), 1e-15);
+        }
+        // A tiny upper-tail mass that 1 - cumulativeProbability loses.
+        final EnumeratedRealDistribution tail = new EnumeratedRealDistribution(
+                new double[]{0.0, 1.0}, new double[]{1.0, 1e-20});
+        Assert.assertEquals(0.0, 1 - tail.cumulativeProbability(0.0), 0);
+        Assert.assertEquals(1e-20, tail.survivalProbability(0.0), 1e-35);
+        Assert.assertEquals(0.0, tail.inverseSurvivalProbability(1e-20), 0);
+        Assert.assertEquals(1.0, tail.inverseSurvivalProbability(1e-21), 0);
+    }
+
+    @Test
+    public void testInverseSurvivalProbability() {
+        // The singletons are not sorted: the result must not depend on their order.
+        double[] p = new double[]{1.0, 0.9, 0.8, 0.75, 0.3, 0.2, 0.0};
+        double[] expected = new double[]{-1.0, -1.0, -1.0, 3.0, 3.0, 7.0, 7.0};
+        for (int i = 0; i < p.length; i++) {
+            Assert.assertEquals("p=" + p[i], expected[i], testDistribution.inverseSurvivalProbability(p[i]), 0);
+        }
+        try {
+            testDistribution.inverseSurvivalProbability(1.5);
+            Assert.fail("OutOfRangeException expected");
+        } catch (OutOfRangeException e) {
+            // expected
         }
     }
 

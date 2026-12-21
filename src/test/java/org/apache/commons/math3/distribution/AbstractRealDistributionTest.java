@@ -107,6 +107,10 @@ public class AbstractRealDistributionTest {
         final double actual = distribution.inverseCumulativeProbability(p12);
         Assert.assertEquals("", expected, actual,
                 distribution.getSolverAbsoluteAccuracy());
+        // The survival function 1 - p12 has the same plateau on [x1, x2].
+        Assert.assertEquals("", expected,
+                distribution.inverseSurvivalProbability(1 - p12),
+                distribution.getSolverAbsoluteAccuracy());
     }
 
     @Test
@@ -206,6 +210,157 @@ public class AbstractRealDistributionTest {
         final double actual = distribution.inverseCumulativeProbability(p23);
         Assert.assertEquals("", expected, actual,
                 distribution.getSolverAbsoluteAccuracy());
+        // The survival function jumps from 1 - p12 to 1 - p23 at x2.
+        Assert.assertEquals("", expected,
+                distribution.inverseSurvivalProbability(1 - p23),
+                distribution.getSolverAbsoluteAccuracy());
 
+    }
+
+    /**
+     * Unit exponential distribution defined only by its cdf and an accurate
+     * survival function, so inverseSurvivalProbability is the default root search.
+     */
+    private static AbstractRealDistribution exponential(final boolean withMoments) {
+        return new AbstractRealDistribution(null) {
+            private static final long serialVersionUID = 1L;
+
+            public double cumulativeProbability(final double x) {
+                return x <= 0 ? 0 : 1 - Math.exp(-x);
+            }
+
+            @Override
+            public double survivalProbability(final double x) {
+                return x <= 0 ? 1 : Math.exp(-x);
+            }
+
+            public double density(final double x) {
+                return x < 0 ? 0 : Math.exp(-x);
+            }
+
+            public double getNumericalMean() {
+                // NaN moments make the bracket search double from 1.
+                return withMoments ? 1 : Double.NaN;
+            }
+
+            public double getNumericalVariance() {
+                return withMoments ? 1 : Double.NaN;
+            }
+
+            public double getSupportLowerBound() {
+                return 0;
+            }
+
+            public double getSupportUpperBound() {
+                return Double.POSITIVE_INFINITY;
+            }
+
+            public boolean isSupportLowerBoundInclusive() {
+                return true;
+            }
+
+            public boolean isSupportUpperBoundInclusive() {
+                return false;
+            }
+
+            public boolean isSupportConnected() {
+                return true;
+            }
+        };
+    }
+
+    /**
+     * Standard Cauchy distribution defined by an accurate cdf and survival
+     * function; it has no moments, so both brackets are found by doubling.
+     */
+    private static AbstractRealDistribution cauchy() {
+        return new AbstractRealDistribution(null) {
+            private static final long serialVersionUID = 1L;
+
+            public double cumulativeProbability(final double x) {
+                return x < 0 ? Math.atan(-1 / x) / Math.PI : 0.5 + Math.atan(x) / Math.PI;
+            }
+
+            @Override
+            public double survivalProbability(final double x) {
+                return cumulativeProbability(-x);
+            }
+
+            public double density(final double x) {
+                return 1 / (Math.PI * (1 + x * x));
+            }
+
+            public double getNumericalMean() {
+                return Double.NaN;
+            }
+
+            public double getNumericalVariance() {
+                return Double.NaN;
+            }
+
+            public double getSupportLowerBound() {
+                return Double.NEGATIVE_INFINITY;
+            }
+
+            public double getSupportUpperBound() {
+                return Double.POSITIVE_INFINITY;
+            }
+
+            public boolean isSupportLowerBoundInclusive() {
+                return false;
+            }
+
+            public boolean isSupportUpperBoundInclusive() {
+                return false;
+            }
+
+            public boolean isSupportConnected() {
+                return true;
+            }
+        };
+    }
+
+    @Test
+    public void testInverseSurvivalTinyProbabilities() {
+        // The root search uses the survival function, so it stays accurate
+        // far below the solvers' default function value accuracy (1e-15).
+        for (final boolean withMoments : new boolean[] {true, false}) {
+            final AbstractRealDistribution dist = exponential(withMoments);
+            for (final double p : new double[] {0.9, 0.5, 1e-3, 1e-20, 1e-100, 1e-300, Double.MIN_NORMAL}) {
+                final double expected = -Math.log(p);
+                Assert.assertEquals("p=" + p, expected, dist.inverseSurvivalProbability(p),
+                                    1e-14 * expected + dist.getSolverAbsoluteAccuracy());
+            }
+            Assert.assertEquals(0, dist.inverseSurvivalProbability(1), 0);
+            Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+        }
+    }
+
+    @Test
+    public void testInverseSurvivalBracketByDoubling() {
+        final AbstractRealDistribution dist = cauchy();
+        // The quantile with survival probability p is cot(pi p).
+        // For p close to 1 the quantile is only determined to about
+        // ulp(1) / (1 - p) relative, so the tolerance grows accordingly.
+        for (final double p : new double[] {1e-20, 1e-10, 1e-3, 0.25, 0.75, 1 - 1e-3}) {
+            final double q = 1 - p;
+            final double expected = p < 0.5 ?
+                1 / Math.tan(Math.PI * p) :
+                -1 / Math.tan(Math.PI * q);
+            final double rel = p < 0.5 ? 1e-13 : 1e-13 + 1e-16 / q;
+            Assert.assertEquals("p=" + p, expected, dist.inverseSurvivalProbability(p),
+                                rel * Math.abs(expected) + dist.getSolverAbsoluteAccuracy());
+        }
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, dist.inverseSurvivalProbability(1), 0);
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+    }
+
+    @Test
+    public void testSurvivalProbabilityDefault() {
+        // Without an override the survival function is 1 - cdf.
+        final AbstractRealDistribution dist = new UniformRealDistribution(0, 3);
+        for (final double x : new double[] {-1, 0, 0.5, 1.5, 2.9, 3, 4}) {
+            Assert.assertEquals(1 - dist.cumulativeProbability(x), dist.survivalProbability(x), 0);
+        }
     }
 }

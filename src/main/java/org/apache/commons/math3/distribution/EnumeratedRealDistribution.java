@@ -240,6 +240,54 @@ public class EnumeratedRealDistribution extends AbstractRealDistribution {
     /**
      * {@inheritDoc}
      *
+     * Sums the probabilities of the singletons above {@code x}, so small
+     * upper-tail probabilities are not lost to {@code 1 - cumulativeProbability(x)}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(final double x) {
+        double probability = 0;
+
+        for (final Pair<Double, Double> sample : innerDistribution.getPmf()) {
+            if (sample.getKey() > x) {
+                probability += sample.getValue();
+            }
+        }
+
+        return probability;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Returns the smallest singleton {@code x} of positive probability with
+     * {@code survivalProbability(x) <= p}; unlike
+     * {@link #inverseCumulativeProbability(double)} this does not depend on
+     * the order of the singletons.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(final double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+
+        double x = Double.POSITIVE_INFINITY;
+        for (final Pair<Double, Double> sample : innerDistribution.getPmf()) {
+            final double key = sample.getKey();
+            if (sample.getValue() > 0 && key < x && survivalProbability(key) <= p) {
+                x = key;
+            }
+        }
+
+        return x;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
      * @return {@code sum(singletons[i] * probabilities[i])}
      */
     public double getNumericalMean() {

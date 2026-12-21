@@ -64,6 +64,23 @@ public interface RealDistribution {
 
     /**
      * For a random variable {@code X} whose values are distributed according
+     * to this distribution, this method returns {@code P(X > x)}.
+     * In other words, this method represents the complementary cumulative
+     * distribution function (survival function).
+     * <p>
+     * Mathematically this is {@code 1 - cumulativeProbability(x)}, but
+     * implementations may compute it more accurately, in particular in the
+     * upper tail where {@code cumulativeProbability(x)} rounds to 1.
+     *
+     * @param x the point at which the survival function is evaluated
+     * @return the probability that a random variable with this
+     * distribution takes a value greater than {@code x}
+     * @since 3.6.5
+     */
+    double survivalProbability(double x);
+
+    /**
+     * For a random variable {@code X} whose values are distributed according
      * to this distribution, this method returns {@code P(x0 < X <= x1)}.
      *
      * @param x0 the exclusive lower bound
@@ -94,6 +111,27 @@ public interface RealDistribution {
      * @throws OutOfRangeException if {@code p < 0} or {@code p > 1}
      */
     double inverseCumulativeProbability(double p) throws OutOfRangeException;
+
+    /**
+     * Computes the inverse survival probability function of this distribution.
+     * For a random variable {@code X} distributed according to this
+     * distribution, the returned value is
+     * <ul>
+     * <li><code>inf{x in R | P(X&gt;x) &lt;= p}</code> for {@code 0 <= p < 1},</li>
+     * <li><code>inf{x in R | P(X&gt;x) &lt; 1}</code> for {@code p = 1}.</li>
+     * </ul>
+     * <p>
+     * This is the same quantity as {@code inverseCumulativeProbability(1 - p)},
+     * but implementations may compute it without forming {@code 1 - p}, which
+     * keeps small survival probabilities {@code p} accurate.
+     *
+     * @param p the survival probability
+     * @return the smallest {@code (1-p)}-quantile of this distribution
+     * (largest 0-quantile for {@code p = 1})
+     * @throws OutOfRangeException if {@code p < 0} or {@code p > 1}
+     * @since 3.6.5
+     */
+    double inverseSurvivalProbability(double p) throws OutOfRangeException;
 
     /**
      * Use this method to get the numerical value of the mean of this

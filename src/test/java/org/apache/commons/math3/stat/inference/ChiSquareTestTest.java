@@ -257,4 +257,33 @@ public class ChiSquareTestTest {
             // expected
         }
     }
+
+    /**
+     * The p-values are the upper tail of the chi-squared distribution. They
+     * used to be computed as 1 - cdf and returned 0 here. The references were
+     * computed with mpmath at 50 digits as Q(df / 2, x / 2) for the exact
+     * double statistic x.
+     */
+    @Test
+    public void testPValueFarTail() {
+        final double[] expected = {100, 100, 100, 100};
+        final long[] observed = {10, 250, 30, 110};
+        Assert.assertEquals(356.0, testStatistic.chiSquare(expected, observed), 0);
+        assertRelative(7.4896601397302290343e-77, testStatistic.chiSquareTest(expected, observed), 1e-12);
+
+        final long[][] counts = {{200, 10}, {10, 200}};
+        Assert.assertEquals(343.8095238095238, testStatistic.chiSquare(counts), 0);
+        assertRelative(9.4457723512622087419e-77, testStatistic.chiSquareTest(counts), 1e-12);
+
+        final long[] observed1 = {200, 10, 50};
+        final long[] observed2 = {10, 200, 50};
+        Assert.assertEquals(343.8095238095238,
+                            testStatistic.chiSquareDataSetsComparison(observed1, observed2), 0);
+        assertRelative(2.2014584439488678453e-75,
+                       testStatistic.chiSquareTestDataSetsComparison(observed1, observed2), 1e-12);
+    }
+
+    private static void assertRelative(double expected, double actual, double rel) {
+        Assert.assertEquals(expected, actual, rel * Math.abs(expected));
+    }
 }

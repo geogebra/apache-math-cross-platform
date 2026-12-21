@@ -125,11 +125,12 @@ public class OneWayAnova {
 	 * formula
 	 * 
 	 * <pre>
-	 * p = 1 - cumulativeProbability(F)
+	 * p = survivalProbability(F) = 1 - cumulativeProbability(F)
 	 * </pre>
 	 * 
 	 * where <code>F</code> is the F value and
-	 * <code>cumulativeProbability</code> is the commons-math implementation of
+	 * <code>survivalProbability</code> (the upper tail, computed without
+	 * cancellation) is the commons-math implementation of
 	 * the F distribution.
 	 * 
 	 * @param categoryData
@@ -155,7 +156,7 @@ public class OneWayAnova {
         // No try-catch or advertised exception because args are valid
         // pass a null rng to avoid unneeded overhead as we will not sample from this distribution
         final FDistribution fdist = new FDistribution(null, a.dfbg, a.dfwg);
-        return 1.0 - fdist.cumulativeProbability(a.F);
+        return fdist.survivalProbability(a.F);
 
     }
 
@@ -177,11 +178,12 @@ public class OneWayAnova {
 	 * formula
 	 * 
 	 * <pre>
-	 * p = 1 - cumulativeProbability(F)
+	 * p = survivalProbability(F) = 1 - cumulativeProbability(F)
 	 * </pre>
 	 * 
 	 * where <code>F</code> is the F value and
-	 * <code>cumulativeProbability</code> is the commons-math implementation of
+	 * <code>survivalProbability</code> (the upper tail, computed without
+	 * cancellation) is the commons-math implementation of
 	 * the F distribution.
 	 *
 	 * @param categoryData
@@ -211,7 +213,7 @@ public class OneWayAnova {
         final AnovaStats a = anovaStats(categoryData, allowOneElementData);
         // pass a null rng to avoid unneeded overhead as we will not sample from this distribution
         final FDistribution fdist = new FDistribution(null, a.dfbg, a.dfwg);
-        return 1.0 - fdist.cumulativeProbability(a.F);
+        return fdist.survivalProbability(a.F);
 
     }
 
@@ -272,11 +274,12 @@ public class OneWayAnova {
 	 * formula
 	 * 
 	 * <pre>
-	 * p = 1 - cumulativeProbability(F)
+	 * p = survivalProbability(F) = 1 - cumulativeProbability(F)
 	 * </pre>
 	 * 
 	 * where <code>F</code> is the F value and
-	 * <code>cumulativeProbability</code> is the commons-math implementation of
+	 * <code>survivalProbability</code> (the upper tail, computed without
+	 * cancellation) is the commons-math implementation of
 	 * the F distribution.
 	 * 
 	 * <p>

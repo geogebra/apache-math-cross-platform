@@ -714,4 +714,23 @@ public final class SimpleRegressionTest {
         Assert.assertEquals(expected.getIntercept(), regression.getIntercept(), 0);
         Assert.assertEquals(expected.getRSquare(), regression.getRSquare(), 0);
     }
+
+    /**
+     * The significance is twice the upper tail of the t distribution. It used
+     * to be computed as 2 * (1 - cdf) and returned 0 here. The reference was
+     * computed with mpmath at 50 digits as I(8 / (8 + t^2); 4, 1 / 2) for the
+     * exact double t.
+     */
+    @Test
+    public void testSignificanceFarTail() {
+        final SimpleRegression regression = new SimpleRegression();
+        final double[] noise = {0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.005, -0.015, 0.01, -0.01};
+        for (int i = 0; i < noise.length; i++) {
+            regression.addData(i, 2 * i + 1 + noise[i]);
+        }
+        final double t = Math.abs(regression.getSlope()) / regression.getSlopeStdErr();
+        Assert.assertEquals(1262.0197914070425, t, 0);
+        final double expected = 1.7405273172825267144e-22;
+        Assert.assertEquals(expected, regression.getSignificance(), 1e-12 * expected);
+    }
 }

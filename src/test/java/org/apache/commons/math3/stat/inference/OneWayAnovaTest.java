@@ -151,4 +151,34 @@ public class OneWayAnovaTest {
         Assert.assertFalse("ANOVA Test P>0.01", testStatistic.anovaTest(twoClasses, 0.01));
     }
 
+    /**
+     * The p-value is the upper tail of the F distribution. It used to be
+     * computed as 1 - cdf and returned 0 here. The reference was computed with
+     * mpmath at 50 digits as I(12 / (12 + 2 F); 6, 1) for the exact double F.
+     */
+    @Test
+    public void testAnovaPValueFarTail() {
+        final List<double[]> cats = new ArrayList<double[]>();
+        cats.add(new double[] {1.0, 1.1, 0.9, 1.05, 0.95});
+        cats.add(new double[] {5.0, 5.1, 4.9, 5.05, 4.95});
+        cats.add(new double[] {9.0, 9.1, 8.9, 9.05, 8.95});
+        Assert.assertEquals(12800.000000002854, testStatistic.anovaFValue(cats), 0);
+        final double expected = 1.057855911629538382e-20;
+        assertRelative(expected, testStatistic.anovaPValue(cats), 1e-13);
+
+        final List<SummaryStatistics> stats = new ArrayList<SummaryStatistics>();
+        for (final double[] cat : cats) {
+            final SummaryStatistics s = new SummaryStatistics();
+            for (final double v : cat) {
+                s.addValue(v);
+            }
+            stats.add(s);
+        }
+        // The summary statistics give F to about 1e-12, p to about 1e-11.
+        assertRelative(expected, testStatistic.anovaPValue(stats, false), 1e-10);
+    }
+
+    private static void assertRelative(double expected, double actual, double rel) {
+        Assert.assertEquals(expected, actual, rel * Math.abs(expected));
+    }
 }

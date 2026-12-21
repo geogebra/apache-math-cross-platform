@@ -288,4 +288,29 @@ public class GTestTest {
         Assert.assertEquals(Math.sqrt(5734.343), testStatistic.rootLogLikelihoodRatio(1000, 1000, 1000, 100000), 0.001);
         Assert.assertEquals(Math.sqrt(5714.932), testStatistic.rootLogLikelihoodRatio(1000, 1000, 1000, 99000), 0.001);
     }
+
+    /**
+     * The p-values are the upper tail of the chi-squared distribution. They
+     * used to be computed as 1 - cdf and returned 0 here. The references were
+     * computed with mpmath at 50 digits as Q(df / 2, g / 2) for the exact
+     * double statistic g.
+     */
+    @Test
+    public void testPValueFarTail() {
+        final double[] expected = {100, 100, 100, 100};
+        final long[] observed = {10, 250, 30, 110};
+        Assert.assertEquals(360.8235353745919, testStatistic.g(expected, observed), 0);
+        assertRelative(6.7600665170426701906e-78, testStatistic.gTest(expected, observed), 1e-12);
+        assertRelative(4.4480004549653237453e-79, testStatistic.gTestIntrinsic(expected, observed), 1e-12);
+
+        final long[] observed1 = {200, 10, 50};
+        final long[] observed2 = {10, 200, 50};
+        Assert.assertEquals(421.4306028258716, testStatistic.gDataSetsComparison(observed1, observed2), 0);
+        assertRelative(3.0726093216741445921e-92,
+                       testStatistic.gTestDataSetsComparison(observed1, observed2), 1e-12);
+    }
+
+    private static void assertRelative(double expected, double actual, double rel) {
+        Assert.assertEquals(expected, actual, rel * Math.abs(expected));
+    }
 }

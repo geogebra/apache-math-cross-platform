@@ -729,8 +729,8 @@ public class SimpleRegression implements Serializable, UpdatingMultipleLinearReg
         }
         // No advertised NotStrictlyPositiveException here - will return NaN above
         TDistribution distribution = new TDistribution(n - 2);
-        return 2d * (1.0 - distribution.cumulativeProbability(
-                    Math.abs(getSlope()) / getSlopeStdErr()));
+        return 2d * distribution.survivalProbability(
+                    Math.abs(getSlope()) / getSlopeStdErr());
     }
 
     // ---------------------Private methods-----------------------------------

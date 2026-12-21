@@ -51,6 +51,30 @@ final class SurvivalTestUtils {
     }
 
     /**
+     * Asserts that the survival function is non-increasing over the sorted points.
+     */
+    static void assertNonIncreasing(String msg, RealDistribution dist, double[] points) {
+        double previous = dist.survivalProbability(points[0]);
+        for (int i = 1; i < points.length; i++) {
+            final double sf = dist.survivalProbability(points[i]);
+            Assert.assertTrue(msg + ": sf(" + points[i] + ") = " + sf + " > sf(" + points[i - 1] +
+                              ") = " + previous, sf <= previous);
+            previous = sf;
+        }
+    }
+
+    /**
+     * Returns {@code center * (1 + k * step)} for {@code k = -n..n}.
+     */
+    static double[] relativeGrid(double center, double step, int n) {
+        final double[] x = new double[2 * n + 1];
+        for (int k = -n; k <= n; k++) {
+            x[k + n] = center * (1 + k * step);
+        }
+        return x;
+    }
+
+    /**
      * Asserts {@code inverseSurvivalProbability(survivalProbability(x)) = x}.
      */
     static void assertRoundTrip(RealDistribution dist, double[] points, double rel, double abs) {

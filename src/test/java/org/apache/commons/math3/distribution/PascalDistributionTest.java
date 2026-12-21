@@ -170,6 +170,54 @@ public class PascalDistributionTest extends IntegerDistributionAbstractTest {
             1e-12);
     }
 
+    /**
+     * Survival values for a small p, where the complement I_{1-p}(x + 1, r)
+     * loses the digits of p. Reference values computed with mpmath (50 and 80
+     * digits, agreeing) as 1 - I_p(r, x + 1) with a continued fraction at the
+     * exact double p.
+     */
+    @Test
+    public void testSurvivalProbabilitySmallP() {
+        verifySurvivalProbabilities(new PascalDistribution(3, 1e-9),
+            new int[] {1000000, 2000000000},
+            new double[] {0.9999999998334572841, 0.67667641537105172595},
+            1e-14);
+        verifySurvivalProbabilities(new PascalDistribution(1, 1e-20),
+            new int[] {2000000000},
+            new double[] {0.99999999997999999999},
+            1e-15);
+    }
+
+    /**
+     * The survival function switches between 1 - I_p(r, x + 1) and
+     * I_{1-p}(x + 1, r) where p crosses (r + 1) / (r + x + 3); it must not
+     * increase across it. (Not tested for p as small as 1e-9 with the switch
+     * near x = 2e9: there the fork's regularized beta function, and with it the
+     * cdf, loses about (x + 1) * 2^-54 relative accuracy to the rounding of
+     * 1 - p, which is larger than the step p between neighbouring values.)
+     */
+    @Test
+    public void testSurvivalProbabilityMonotoneAtSwitchPoint() {
+        final int[] r = {1, 3, 10, 100};
+        final double[] p = {1e-6, 1e-3, 0.1, 0.5};
+        for (final int ri : r) {
+            for (final double pi : p) {
+                final double switchPoint = (ri + 1) / pi - ri - 3;
+                if (switchPoint > 2e9) {
+                    continue;
+                }
+                final PascalDistribution dist = new PascalDistribution(ri, pi);
+                final int x0 = (int) switchPoint;
+                double previous = dist.survivalProbability(Math.max(0, x0 - 200) - 1);
+                for (int x = Math.max(0, x0 - 200); x <= x0 + 200; x++) {
+                    final double sf = dist.survivalProbability(x);
+                    Assert.assertTrue("r=" + ri + " p=" + pi + " x=" + x, sf <= previous);
+                    previous = sf;
+                }
+            }
+        }
+    }
+
     @Test
     public void testSurvivalProbabilitySupportBounds() {
         final PascalDistribution dist = new PascalDistribution(10, 0.7);

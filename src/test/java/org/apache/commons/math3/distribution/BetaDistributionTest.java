@@ -407,6 +407,52 @@ public class BetaDistributionTest {
     }
 
     /**
+     * Survival values below the switch point of the regularized beta function,
+     * where the complement I(1 - x; b, a) loses the digits of a small x.
+     * Reference values computed with mpmath (50 and 80 digits, agreeing) as
+     * 1 - I(x; a, b) with a continued fraction at the exact double arguments;
+     * for Beta(0.01, 1) they equal 1 - x^0.01.
+     */
+    @Test
+    public void testSurvivalProbabilityLowerRegion() {
+        final BetaDistribution dist = new BetaDistribution(0.01, 1);
+        final double[] x = {1e-20, 1e-12, 1e-6, 0.1, 0.3};
+        final double[] sf = {0.36904265551980675696, 0.24142242497081623576,
+                             0.12903641004391936539, 0.022762779044189317229,
+                             0.011967540514086316054};
+        for (int i = 0; i < x.length; i++) {
+            // 1 - cdf is the best available form here: its cancellation costs
+            // up to about 1e-16 / sf relative accuracy
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 1e-13);
+        }
+        final BetaDistribution skewed = new BetaDistribution(0.5, 5);
+        final double[] x2 = {1e-20, 1e-14, 1e-8, 0.01};
+        final double[] sf2 = {0.99999999975390625, 0.99999975390625,
+                              0.99975390625328124997, 0.75715810910156249754};
+        for (int i = 0; i < x2.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x2[i], sf2[i], skewed.survivalProbability(x2[i]), 1e-15);
+        }
+    }
+
+    /**
+     * The survival function switches between 1 - I(x; a, b) and I(1 - x; b, a)
+     * at the switch point (a + 1) / (a + b + 2) of the regularized beta function;
+     * it must not increase across it.
+     */
+    @Test
+    public void testSurvivalProbabilityMonotoneAtSwitchPoint() {
+        final double[] shapes = {1e-3, 0.5, 1, 3, 30, 1e3, 1e5};
+        for (final double a : shapes) {
+            for (final double b : shapes) {
+                final BetaDistribution dist = new BetaDistribution(a, b);
+                final double x0 = (a + 1) / (2 + b + a);
+                SurvivalTestUtils.assertNonIncreasing("Beta(" + a + ", " + b + ")", dist,
+                                                      SurvivalTestUtils.relativeGrid(x0, 1e-5, 100));
+            }
+        }
+    }
+
+    /**
      * Inverse survival values computed with mpmath at 50 digits by bisection
      * on the survival function for the exact double p.
      */

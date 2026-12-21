@@ -181,6 +181,63 @@ public class FDistributionTest extends RealDistributionAbstractTest {
     }
 
     /**
+     * Survival values below the switch point of the regularized beta function,
+     * where m / (m + n x) is close to 1, and in the far tail where n x
+     * overflows. Reference values computed with mpmath (50 and 80 digits,
+     * agreeing) as 1 - I(z; n / 2, m / 2) with a continued fraction, with
+     * z = n x / (m + n x) and 1 - z = m / (m + n x) evaluated separately at
+     * the exact double arguments.
+     */
+    @Test
+    public void testSurvivalProbabilityLowerRegionAndOverflow() {
+        final double[][] nmx = {{0.02, 1, 1e-20}, {0.02, 1, 1e-10}, {1, 10, 1e-14}, {1, 10, 1e-6},
+                                {1e10, 1e-7, 1e300}, {1e10, 1, 1e300}, {1e10, 0.5, 1e300}};
+        final double[] sf = {0.40150557303716262628, 0.24654015707930343295,
+                             0.99999992217832320679, 0.99922178337474098422,
+                             0.99996465014706547348, 7.9788456078291822091e-151,
+                             7.8012450216418620304e-76};
+        for (int i = 0; i < sf.length; i++) {
+            final FDistribution dist = new FDistribution(nmx[i][0], nmx[i][1]);
+            SurvivalTestUtils.assertRelative("F(" + nmx[i][0] + ", " + nmx[i][1] + ") x=" + nmx[i][2],
+                                             sf[i], dist.survivalProbability(nmx[i][2]), 1e-13);
+        }
+    }
+
+    /**
+     * The survival function switches forms where z = n x / (m + n x) crosses
+     * (n / 2 + 1) / ((n + m) / 2 + 2); it must not increase across it.
+     */
+    @Test
+    public void testSurvivalProbabilityMonotoneAtSwitchPoint() {
+        final double[] df = {1e-7, 0.02, 1, 3, 100, 1e4};
+        for (final double n : df) {
+            for (final double m : df) {
+                final FDistribution dist = new FDistribution(n, m);
+                final double z0 = (0.5 * n + 1) / (2 + 0.5 * m + 0.5 * n);
+                final double x0 = m * z0 / (n * (1 - z0));
+                SurvivalTestUtils.assertNonIncreasing("F(" + n + ", " + m + ")", dist,
+                                                      SurvivalTestUtils.relativeGrid(x0, 1e-5, 100));
+            }
+        }
+    }
+
+    /**
+     * For a tiny numerator degrees of freedom almost all mass lies below the
+     * smallest positive double: P(X > x) is close to 1 only for x = 0. The
+     * inverse must not fail to bracket; the answer is 0 within the solver
+     * absolute accuracy.
+     */
+    @Test
+    public void testInverseSurvivalProbabilityTinyNumeratorDegreesOfFreedom() {
+        for (final double n : new double[] {1e-7, 1e-8, 1e-9}) {
+            final FDistribution dist = new FDistribution(n, 1e10);
+            for (final double p : new double[] {1 - 1e-6, 1 - 1e-12}) {
+                Assert.assertEquals("n=" + n + " p=" + p, 0, dist.inverseSurvivalProbability(p), 1e-9);
+            }
+        }
+    }
+
+    /**
      * Inverse survival values computed with mpmath at 50 digits by bisection
      * on the survival function for the exact double p.
      */

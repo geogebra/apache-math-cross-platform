@@ -367,6 +367,71 @@ public abstract class IntegerDistributionAbstractTest {
     }
 
     /**
+     * Checks {@code survivalProbability(x[i])} against {@code expected[i]} with a
+     * relative tolerance.
+     *
+     * @param dist distribution
+     * @param x points
+     * @param expected expected survival probabilities
+     * @param relativeTolerance relative tolerance
+     */
+    static void verifySurvivalProbabilities(IntegerDistribution dist, int[] x, double[] expected,
+                                            double relativeTolerance) {
+        for (int i = 0; i < x.length; i++) {
+            TestUtils.assertRelativelyEquals("sf(" + x[i] + ")", expected[i],
+                    dist.survivalProbability(x[i]), relativeTolerance);
+        }
+    }
+
+    /**
+     * Checks {@code inverseSurvivalProbability(p[i]) == expected[i]}.
+     *
+     * @param dist distribution
+     * @param p survival probabilities
+     * @param expected expected values
+     */
+    static void verifyInverseSurvivalProbabilities(IntegerDistribution dist, double[] p, int[] expected) {
+        for (int i = 0; i < p.length; i++) {
+            Assert.assertEquals("isf(" + p[i] + ")", expected[i], dist.inverseSurvivalProbability(p[i]));
+        }
+    }
+
+    /**
+     * Checks the round trip {@code inverseSurvivalProbability(survivalProbability(x)) == x}
+     * for each {@code x} in {@code [from, to]} with {@code 0 < sf(x) < sf(x - 1)}, i.e.
+     * where the survival function can identify {@code x}.
+     *
+     * @param dist distribution
+     * @param from first point
+     * @param to last point
+     */
+    static void verifyInverseSurvivalRoundTrip(IntegerDistribution dist, int from, int to) {
+        for (int x = from; x <= to; x++) {
+            final double sf = dist.survivalProbability(x);
+            if (sf > 0 && sf < dist.survivalProbability(x - 1)) {
+                Assert.assertEquals("isf(sf(" + x + ") = " + sf + ")", x, dist.inverseSurvivalProbability(sf));
+            }
+        }
+    }
+
+    /**
+     * Checks that {@code x = inverseSurvivalProbability(p)} satisfies
+     * {@code sf(x) <= p < sf(x - 1)} for each {@code p}.
+     *
+     * @param dist distribution
+     * @param ps survival probabilities in {@code (0, 1)}
+     */
+    static void verifyInverseSurvivalDefinition(IntegerDistribution dist, double... ps) {
+        for (double p : ps) {
+            final int x = dist.inverseSurvivalProbability(p);
+            Assert.assertTrue("sf(isf(" + p + ")) = sf(" + x + ") = " + dist.survivalProbability(x) + " > p",
+                    dist.survivalProbability(x) <= p);
+            Assert.assertTrue("sf(isf(" + p + ") - 1) = sf(" + (x - 1) + ") = " +
+                    dist.survivalProbability(x - 1) + " <= p", dist.survivalProbability(x - 1) > p);
+        }
+    }
+
+    /**
      * Verifies that illegal arguments are correctly handled
      */
     @Test

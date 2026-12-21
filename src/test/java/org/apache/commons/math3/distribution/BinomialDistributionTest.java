@@ -170,4 +170,86 @@ public class BinomialDistributionTest extends IntegerDistributionAbstractTest {
             Assert.assertEquals(trials / 2, p);
         }
     }
+    // -------------- survival function (ported from Commons Statistics)
+
+    /** Values from Commons Statistics test.binomial.1.properties. */
+    @Test
+    public void testSurvivalProbabilityBody() {
+        final BinomialDistribution dist = new BinomialDistribution(10, 0.7);
+        verifySurvivalProbabilities(dist,
+            new int[] {-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+            new double[] {1.00000000000000000000, 0.99999409509999992451, 0.99985631409999997654,
+                          0.99840961360000002323, 0.98940792160000001765, 0.95265101259999995786,
+                          0.84973166739999994590, 0.64961071839999995348, 0.38278278639999985256,
+                          0.14930834590000002793, 0.02824752489999998728, 0, 0},
+            1e-14);
+        verifyInverseSurvivalProbabilities(dist,
+            new double[] {1, 0.999, 0.990, 0.975, 0.950, 0.900, 0.001, 0.010, 0.025, 0.050, 0.100, 0},
+            new int[] {0, 2, 3, 4, 5, 5, 10, 10, 10, 9, 9, 10});
+        for (int x = -1; x <= 11; x++) {
+            Assert.assertEquals(1.0, dist.survivalProbability(x) + dist.cumulativeProbability(x), 1e-15);
+        }
+    }
+
+    /**
+     * Upper tail values where 1 - cdf loses all digits.
+     * Reference values computed with exact rational arithmetic (Python fractions)
+     * at the exact double value of p.
+     */
+    @Test
+    public void testSurvivalProbabilityUpperTail() {
+        verifySurvivalProbabilities(new BinomialDistribution(1000, 0.01),
+            new int[] {5, 10, 15, 20, 50, 100, 200, 500},
+            new double[] {9.3386048839274803378e-1, 4.1695919669890182079e-1,
+                          4.7870585757947222284e-2, 1.4964815477092436882e-3,
+                          1.5556969315542067059e-20, 7.4400449394020799011e-66,
+                          8.9287173537649440964e-190, 0 /* 1.8e-705 underflows */},
+            1e-12);
+        // Commons Statistics test.binomial.3.properties sf.hp values, plus exact values
+        verifySurvivalProbabilities(new BinomialDistribution(100, 0.01),
+            new int[] {18, 19, 50, 98},
+            new double[] {6.112808333635386526e-19, 2.4944165604029183208e-20,
+                          6.1028155129924444407e-74, 9.9010000000000204024e-197},
+            1e-12);
+        verifySurvivalProbabilities(new BinomialDistribution(1000, 0.5),
+            new int[] {600, 700, 900, 998},
+            new double[] {9.0084127062803582292e-11, 3.7668507235258079483e-38,
+                          7.4278180964365051557e-163, 9.3419688212172209787e-299},
+            1e-12);
+    }
+
+    @Test
+    public void testSurvivalProbabilitySupportBounds() {
+        final BinomialDistribution dist = new BinomialDistribution(20, 0.3);
+        Assert.assertEquals(1.0, dist.survivalProbability(Integer.MIN_VALUE), 0.0);
+        Assert.assertEquals(1.0, dist.survivalProbability(-1), 0.0);
+        Assert.assertEquals(0.0, dist.survivalProbability(20), 0.0);
+        Assert.assertEquals(0.0, dist.survivalProbability(Integer.MAX_VALUE), 0.0);
+        // P(X > n - 1) = P(X = n) = p^n
+        Assert.assertEquals(dist.probability(20), dist.survivalProbability(19), 1e-14 * dist.probability(20));
+        Assert.assertEquals(Math.pow(0.3, 20), dist.survivalProbability(19), 0.0);
+        // degenerate cases: p = 0, p = 1, n = 0
+        for (int x = -2; x <= 6; x++) {
+            Assert.assertEquals(x < 0 ? 1.0 : 0.0, new BinomialDistribution(5, 0.0).survivalProbability(x), 0.0);
+            Assert.assertEquals(x < 5 ? 1.0 : 0.0, new BinomialDistribution(5, 1.0).survivalProbability(x), 0.0);
+            Assert.assertEquals(x < 0 ? 1.0 : 0.0, new BinomialDistribution(0, 0.01).survivalProbability(x), 0.0);
+        }
+        // Commons Statistics test.binomial.5/6/7.properties
+        verifyInverseSurvivalProbabilities(new BinomialDistribution(5, 1.0),
+            new double[] {1, 0.999, 0.5, 0.001, 0}, new int[] {5, 5, 5, 5, 5});
+        verifyInverseSurvivalProbabilities(new BinomialDistribution(0, 0.01),
+            new double[] {1, 0.5, 0}, new int[] {0, 0, 0});
+        verifyInverseSurvivalProbabilities(new BinomialDistribution(5, 0.0),
+            new double[] {1, 0.5, 0}, new int[] {0, 0, 0});
+    }
+
+    @Test
+    public void testInverseSurvivalProbabilityRoundTrip() {
+        final BinomialDistribution dist = new BinomialDistribution(1000, 0.01);
+        verifyInverseSurvivalRoundTrip(dist, 0, 300);
+        verifyInverseSurvivalDefinition(dist, 1e-20, 1e-100, 1e-300, 0.3, 0.9);
+        Assert.assertEquals(50, dist.inverseSurvivalProbability(1.6e-20));
+        Assert.assertEquals(51, dist.inverseSurvivalProbability(1.5e-20));
+        verifyInverseSurvivalRoundTrip(new BinomialDistribution(1000, 0.5), 0, 1000);
+    }
 }

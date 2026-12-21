@@ -125,6 +125,20 @@ public class ChiSquaredDistribution extends AbstractRealDistribution {
         return gamma.cumulativeProbability(x);
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * Delegates to the survival function of the underlying gamma distribution,
+     * as in Commons Statistics. The inverse is the inherited root search on
+     * this survival function, which uses this distribution's solver accuracy.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        return gamma.survivalProbability(x);
+    }
+
     /** {@inheritDoc} */
     @Override
     protected double getSolverAbsoluteAccuracy() {

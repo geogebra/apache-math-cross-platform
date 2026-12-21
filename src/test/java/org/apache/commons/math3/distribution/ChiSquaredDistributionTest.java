@@ -133,4 +133,49 @@ public class ChiSquaredDistributionTest extends RealDistributionAbstractTest {
         Assert.assertEquals(dist.getNumericalMean(), 1.12, tol);
         Assert.assertEquals(dist.getNumericalVariance(), 2.24, tol);
     }
+
+    /**
+     * Survival values for 5 degrees of freedom. The body values and the points
+     * 93 and 97.3 are from the Commons Statistics test resource
+     * test.chisquared.1.properties; the others were computed with mpmath at
+     * 50 digits as Q(2.5, x / 2) at the exact double arguments.
+     */
+    @Test
+    public void testSurvivalProbability() {
+        final ChiSquaredDistribution dist = new ChiSquaredDistribution(5);
+        final double[] x = {0.210212602629, 0.554298076728, 1.61030798696,
+                            20.5150056524, 15.0862724694, 9.23635689978,
+                            93, 97.3, 200, 1000, 1400};
+        final double[] sf = {0.9990000000000024416025, 0.9900000000000115374377,
+                             0.9000000000002820188527, 0.0010000000000142579299,
+                             0.0099999999999545435142, 0.1000000000000411948253,
+                             1.5731947657596637e-18, 1.9583114656146269e-19,
+                             2.8406228986415316834e-41, 6.0100776879208042662e-214,
+                             1.3765875143943704219e-300};
+        for (int i = 0; i < x.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 1e-13);
+        }
+        SurvivalTestUtils.assertSurvivalPlusCumulativeIsOne(dist, x, 1e-15);
+        Assert.assertEquals(1, dist.survivalProbability(0), 0);
+        Assert.assertEquals(0, dist.survivalProbability(Double.POSITIVE_INFINITY), 0);
+    }
+
+    /**
+     * Inverse survival values computed with mpmath at 50 digits as the root of
+     * Q(2.5, x / 2) = p for the exact double p.
+     */
+    @Test
+    public void testInverseSurvivalProbability() {
+        final ChiSquaredDistribution dist = new ChiSquaredDistribution(5);
+        final double[] p = {0.5, 1e-20, 1e-100, 1e-300};
+        final double[] x = {4.3514601910955273172, 103.42897723775794874,
+                            476.3794370641627508, 1400.6405856530268699};
+        for (int i = 0; i < p.length; i++) {
+            Assert.assertEquals("p=" + p[i], x[i], dist.inverseSurvivalProbability(p[i]),
+                                1e-13 * x[i] + 1e-9);
+        }
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+        Assert.assertEquals(0, dist.inverseSurvivalProbability(1), 0);
+        SurvivalTestUtils.assertRoundTrip(dist, new double[] {1, 5, 20, 100, 400, 1000}, 1e-13, 1e-9);
+    }
 }

@@ -358,4 +358,56 @@ public class GammaDistributionTest extends RealDistributionAbstractTest {
         // GWT fork: sdOF relaxed (orig: 220, measured 229.6) - error profile measured with FastMath, fork uses Math
         doTestMath753(1000.0, 1.0, 1.0, 160.0, 230.0, "gamma-distribution-shape-1000.csv");
     }
+
+    /**
+     * Survival values for shape 4, scale 2. The body values and the points 99
+     * and 103 are from the Commons Statistics test resource test.gamma.1.properties;
+     * the others were computed with mpmath at 50 digits as the regularized upper
+     * incomplete gamma function Q(4, x / 2) at the exact double arguments.
+     */
+    @Test
+    public void testSurvivalProbability() {
+        final GammaDistribution dist = new GammaDistribution(4, 2);
+        final double[] x = {0.857104827257, 1.64649737269, 3.48953912565,
+                            26.1244815584, 20.0902350297, 13.3615661365,
+                            99, 103, 200, 500, 1500};
+        final double[] sf = {0.99899999999999933297801, 0.99000000000001575628517,
+                             0.89999999999998636646126, 0.00099999999999058871228,
+                             0.00999999999986522260242, 0.10000000000036562974870,
+                             6.833817088979342e-18, 1.0390567840208212e-18,
+                             6.3898877022382161141e-39, 7.0350983472851730224e-103,
+                             1.342485010557213056e-318};
+        for (int i = 0; i < x.length - 1; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 1e-13);
+        }
+        // Subnormal result: only about 10 significant bits remain.
+        SurvivalTestUtils.assertRelative("x=1500", sf[x.length - 1], dist.survivalProbability(1500), 1e-3);
+        SurvivalTestUtils.assertSurvivalPlusCumulativeIsOne(dist, x, 1e-15);
+
+        Assert.assertEquals(1, dist.survivalProbability(0), 0);
+        Assert.assertEquals(1, dist.survivalProbability(-1), 0);
+        Assert.assertEquals(0, dist.survivalProbability(Double.POSITIVE_INFINITY), 0);
+        Assert.assertEquals(0, dist.survivalProbability(Double.MAX_VALUE), 0);
+    }
+
+    /**
+     * Inverse survival values computed with mpmath at 50 digits as the root of
+     * Q(4, x / 2) = p for the exact double p.
+     */
+    @Test
+    public void testInverseSurvivalProbability() {
+        final GammaDistribution dist = new GammaDistribution(4, 2);
+        final double[] p = {0.9, 0.1, 1e-20, 1e-100, 1e-300};
+        final double[] x = {3.4895391256498224802, 13.361566136511727097,
+                            112.82320385171661359, 489.96516345261472089,
+                            1417.3564186281981405};
+        for (int i = 0; i < p.length; i++) {
+            // The root search stops within the solver absolute accuracy (1e-9).
+            Assert.assertEquals("p=" + p[i], x[i], dist.inverseSurvivalProbability(p[i]),
+                                1e-13 * x[i] + 1e-9);
+        }
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+        Assert.assertEquals(0, dist.inverseSurvivalProbability(1), 0);
+        SurvivalTestUtils.assertRoundTrip(dist, new double[] {1, 8, 20, 100, 400, 1000}, 1e-13, 1e-9);
+    }
 }

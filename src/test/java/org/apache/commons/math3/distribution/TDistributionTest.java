@@ -220,4 +220,46 @@ public class TDistributionTest extends RealDistributionAbstractTest {
         SurvivalTestUtils.assertRoundTrip(new TDistribution(1.5), new double[] {0.5, 10, 1e10, 1e50},
                                           1e-13, 1e-9);
     }
+
+    /**
+     * Survival values where x * x overflows (|x| > 1.34e154). Reference values
+     * computed with mpmath (50 and 80 digits, agreeing) as
+     * 0.5 * I(v / (v + x^2); v / 2, 1 / 2) with a continued fraction, with
+     * v / (v + x^2) and x^2 / (v + x^2) evaluated separately at the exact
+     * double arguments; for v = 1 they equal atan(1 / x) / pi.
+     */
+    @Test
+    public void testSurvivalProbabilitySquareOverflow() {
+        final double[][] vx = {{1, 1e160}, {1, 1e300}, {0.5, 1e200}, {1.5, 1e160}, {1e-3, 1e300},
+                               {1, Double.MAX_VALUE}};
+        final double[] sf = {3.1830988618379066946e-161, 3.1830988618379065482e-301,
+                             3.2070097541422290519e-101, 3.7708524320162463146e-241,
+                             0.2495566532717523749, 1.7706575166298882493e-309};
+        for (int i = 0; i < sf.length; i++) {
+            final TDistribution dist = new TDistribution(vx[i][0]);
+            // the last value is subnormal: 1 ulp is about 3e-15 relative
+            SurvivalTestUtils.assertRelative("v=" + vx[i][0] + " x=" + vx[i][1], sf[i],
+                                             dist.survivalProbability(vx[i][1]), 1e-12);
+            Assert.assertEquals(1, dist.survivalProbability(-vx[i][1]), 1e-15);
+        }
+        // Underflow
+        Assert.assertEquals(0, new TDistribution(3).survivalProbability(1e200), 0);
+    }
+
+    /**
+     * Inverse survival values beyond 1.34e154. Reference values computed with
+     * mpmath (50 and 80 digits, agreeing) by a root search on the logarithm of
+     * the survival function above; for v = 1 they equal cot(pi p).
+     */
+    @Test
+    public void testInverseSurvivalProbabilitySquareOverflow() {
+        final double[][] vp = {{1, 1e-200}, {0.5, 1e-100}, {1.5, 1e-250}, {1, 1e-300}};
+        final double[] x = {3.1830988618379067724e+199, 1.0284911563163399707e+199,
+                            2.4226631011346149056e+166, 3.1830988618379066356e+299};
+        for (int i = 0; i < x.length; i++) {
+            final TDistribution dist = new TDistribution(vp[i][0]);
+            SurvivalTestUtils.assertRelative("v=" + vp[i][0] + " p=" + vp[i][1], x[i],
+                                             dist.inverseSurvivalProbability(vp[i][1]), 1e-12);
+        }
+    }
 }

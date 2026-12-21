@@ -13,6 +13,7 @@
  */
 package org.apache.commons.math3.distribution;
 
+import org.apache.commons.math3.util.FastMath;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -166,5 +167,130 @@ public class GeometricDistributionTest extends IntegerDistributionAbstractTest {
         dist = new GeometricDistribution(0.3);
         Assert.assertEquals(dist.getNumericalMean(), (1.0d - 0.3d) / 0.3d, tol);
         Assert.assertEquals(dist.getNumericalVariance(), (1.0d - 0.3d) / (0.3d * 0.3d), tol);
+    }
+    // -------------- survival function (ported from Commons Statistics)
+
+    /** Values from Commons Statistics test.geometric.4.properties. */
+    @Test
+    public void testSurvivalProbabilityBody() {
+        final GeometricDistribution dist = new GeometricDistribution(0.75);
+        final double[] expected = {
+            1.0000000000000000e+00, 2.5000000000000000e-01, 6.2500000000000000e-02,
+            1.5625000000000007e-02, 3.9062500000000009e-03, 9.7656250000000000e-04,
+            2.4414062500000016e-04, 6.1035156250000027e-05, 1.5258789062500007e-05,
+            3.8146972656250008e-06, 9.5367431640625000e-07, 2.3841857910156247e-07,
+            5.9604644775390718e-08, 1.4901161193847676e-08, 3.7252902984619182e-09,
+            9.3132257461547934e-10, 2.3283064365386978e-10, 5.8207660913467446e-11,
+            1.4551915228366858e-11, 3.6379788070917138e-12};
+        final int[] x = new int[expected.length];
+        for (int i = 0; i < x.length; i++) {
+            x[i] = i - 1;
+        }
+        verifySurvivalProbabilities(dist, x, expected, 1e-14);
+        for (int i = -1; i <= 30; i++) {
+            Assert.assertEquals(1.0, dist.survivalProbability(i) + dist.cumulativeProbability(i), 1e-15);
+        }
+    }
+
+    /** Values from Commons Statistics test.geometric.1.properties (p = 0.4). */
+    @Test
+    public void testInverseSurvivalProbabilityReference() {
+        final double[] p = {
+            1.000, 0.995, 0.990, 0.985, 0.980, 0.975, 0.970, 0.965, 0.960, 0.955, 0.950, 0.945,
+            0.940, 0.935, 0.930, 0.925, 0.920, 0.915, 0.910, 0.905, 0.900, 0.895, 0.890, 0.885,
+            0.880, 0.875, 0.870, 0.865, 0.860, 0.855, 0.850, 0.845, 0.840, 0.835, 0.830, 0.825,
+            0.820, 0.815, 0.810, 0.805, 0.800, 0.795, 0.790, 0.785, 0.780, 0.775, 0.770, 0.765,
+            0.760, 0.755, 0.750, 0.745, 0.740, 0.735, 0.730, 0.725, 0.720, 0.715, 0.710, 0.705,
+            0.700, 0.695, 0.690, 0.685, 0.680, 0.675, 0.670, 0.665, 0.660, 0.655, 0.650, 0.645,
+            0.640, 0.635, 0.630, 0.625, 0.620, 0.615, 0.610, 0.605, 0.600, 0.595, 0.590, 0.585,
+            0.580, 0.575, 0.570, 0.565, 0.560, 0.555, 0.550, 0.545, 0.540, 0.535, 0.530, 0.525,
+            0.520, 0.515, 0.510, 0.505, 0.500, 0.495, 0.490, 0.485, 0.480, 0.475, 0.470, 0.465,
+            0.460, 0.455, 0.450, 0.445, 0.440, 0.435, 0.430, 0.425, 0.420, 0.415, 0.410, 0.405,
+            0.400, 0.395, 0.390, 0.385, 0.380, 0.375, 0.370, 0.365, 0.360, 0.355, 0.350, 0.345,
+            0.340, 0.335, 0.330, 0.325, 0.320, 0.315, 0.310, 0.305, 0.300, 0.295, 0.290, 0.285,
+            0.280, 0.275, 0.270, 0.265, 0.260, 0.255, 0.250, 0.245, 0.240, 0.235, 0.230, 0.225,
+            0.220, 0.215, 0.210, 0.205, 0.200, 0.195, 0.190, 0.185, 0.180, 0.175, 0.170, 0.165,
+            0.160, 0.155, 0.150, 0.145, 0.140, 0.135, 0.130, 0.125, 0.120, 0.115, 0.110, 0.105,
+            0.100, 0.095, 0.090, 0.085, 0.080, 0.075, 0.070, 0.065, 0.060, 0.055, 0.050, 0.045,
+            0.040, 0.035, 0.030, 0.025, 0.020, 0.015, 0.010, 0.005, 0.000
+        };
+        final int[] expected = {
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+            2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+            3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 7,
+            7, 8, 9, 10, Integer.MAX_VALUE
+        };
+        verifyInverseSurvivalProbabilities(new GeometricDistribution(0.4), p, expected);
+    }
+
+    /**
+     * Upper tail values where 1 - cdf loses all digits. Values for x = 74, 81 from
+     * Commons Statistics test.geometric.1/4.properties, x = 200 computed with mpmath (50 digits).
+     */
+    @Test
+    public void testSurvivalProbabilityUpperTail() {
+        verifySurvivalProbabilities(new GeometricDistribution(0.4),
+            new int[] {74, 81}, new double[] {2.2979669527522718895e-17, 6.4328367688565960968e-19}, 1e-14);
+        verifySurvivalProbabilities(new GeometricDistribution(0.75),
+            new int[] {74, 81, 200},
+            new double[] {7.0064923216241180e-46, 4.2764235361475425e-50, 9.681479787123295682e-122}, 1e-13);
+    }
+
+    @Test
+    public void testSurvivalProbabilitySupportBounds() {
+        final GeometricDistribution dist = new GeometricDistribution(0.3);
+        Assert.assertEquals(1.0, dist.survivalProbability(Integer.MIN_VALUE), 0.0);
+        Assert.assertEquals(1.0, dist.survivalProbability(-1), 0.0);
+        Assert.assertEquals(1 - 0.3, dist.survivalProbability(0), 0.0);
+        Assert.assertEquals(0.0, dist.survivalProbability(Integer.MAX_VALUE), 0.0);
+        final GeometricDistribution one = new GeometricDistribution(1.0);
+        Assert.assertEquals(0.0, one.survivalProbability(0), 0.0);
+        Assert.assertEquals(0.0, one.survivalProbability(5), 0.0);
+        Assert.assertEquals(0, one.inverseSurvivalProbability(0.5));
+        Assert.assertEquals(0, one.inverseSurvivalProbability(1));
+    }
+
+    /** Mirrors GeometricDistributionTest.testInverseSF of Commons Statistics. */
+    @Test
+    public void testInverseSurvivalProbabilityRoundTrip() {
+        final double[] ps = {0.2, 0.8,
+            // isf(sf(x)) requires rounding up
+            0.9625911263689207, 0.2858964038911178, 0.31872883511135996, 0.46149078212832284,
+            0.3701613946505057,
+            // isf(sf(x)) requires rounding down
+            0.3796493606864414, 0.1113177920615187, 0.2587259503484439, 0.8996839434455458,
+            0.450704136259792};
+        for (double p : ps) {
+            verifyInverseSurvivalRoundTrip(new GeometricDistribution(p), 0, 10);
+        }
+        final GeometricDistribution dist = new GeometricDistribution(0.75);
+        verifyInverseSurvivalRoundTrip(dist, 0, 500);
+        verifyInverseSurvivalDefinition(dist, 1e-20, 1e-100, 1e-300, 0.1, 0.24);
+        Assert.assertEquals(74, dist.inverseSurvivalProbability(7.1e-46));
+        Assert.assertEquals(75, dist.inverseSurvivalProbability(7.0e-46));
+    }
+
+    /** Mirrors GeometricDistributionTest.testExtremeParameters/2/3 of Commons Statistics. */
+    @Test
+    public void testSurvivalProbabilityExtremeParameters() {
+        final GeometricDistribution tiny = new GeometricDistribution(Double.MIN_VALUE);
+        final int x = Integer.MAX_VALUE;
+        final double sf = Math.exp(Math.log1p(-Double.MIN_VALUE) * (x + 1.0));
+        Assert.assertEquals(sf, tiny.survivalProbability(x), 0.0);
+        // SF is too close to 1 to be able to invert
+        Assert.assertEquals(1.0, sf, 0.0);
+        Assert.assertEquals(x, tiny.inverseSurvivalProbability(FastMath.nextAfter(1.0, 0)));
+
+        for (double p : new double[] {FastMath.nextAfter(1.0, 0), FastMath.nextAfter(FastMath.nextAfter(1.0, 0), 0)}) {
+            final GeometricDistribution dist = new GeometricDistribution(p);
+            Assert.assertEquals(1 - p, dist.survivalProbability(0), 0.0);
+            for (int i = 1; i < 5; i++) {
+                Assert.assertEquals(i, dist.inverseSurvivalProbability(dist.survivalProbability(i)));
+            }
+        }
     }
 }

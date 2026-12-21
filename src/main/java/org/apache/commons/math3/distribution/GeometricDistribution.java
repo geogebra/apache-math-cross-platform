@@ -115,6 +115,22 @@ public class GeometricDistribution extends AbstractIntegerDistribution {
     /**
      * {@inheritDoc}
      *
+     * Computed in closed form as {@code (1 - p)^(x + 1) = exp(log1p(-p) * (x + 1))}
+     * without forming {@code 1 - cdf} (ported from Commons Statistics).
+     */
+    @Override
+    public double survivalProbability(int x) {
+        if (x <= 0) {
+            // Note: SF(x=0) = 1 - PDF(x=0) = 1 - probabilityOfSuccess
+            return x == 0 ? 1 - probabilityOfSuccess : 1;
+        }
+        // Note: Double addition avoids overflow.
+        return Math.exp(log1mProbabilityOfSuccess * (x + 1.0));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
      * For probability parameter {@code p}, the mean is {@code (1 - p) / p}.
      */
     public double getNumericalMean() {
@@ -180,5 +196,44 @@ public class GeometricDistribution extends AbstractIntegerDistribution {
             return 0;
         }
         return Math.max(0, (int) Math.ceil(Math.log1p(-p)/log1mProbabilityOfSuccess-1));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed in closed form from {@code log(p) / log1p(-probabilityOfSuccess)}
+     * and corrected for rounding errors so that the result is the smallest
+     * {@code x} with {@code survivalProbability(x) <= p}
+     * (ported from Commons Statistics).
+     */
+    @Override
+    public int inverseSurvivalProbability(double p) throws OutOfRangeException {
+        if (p < 0 || p > 1) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+        if (p == 0) {
+            return getSupportUpperBound();
+        }
+        if (p >= 1 - probabilityOfSuccess) {
+            return 0;
+        }
+
+        // p < 1 - probabilityOfSuccess
+        // Inversion as for icdf using log(p) in place of log1p(-p)
+        int x = (int) (Math.ceil(Math.log(p) / log1mProbabilityOfSuccess) - 1);
+
+        // Correct rounding errors.
+        // This ensures x == isf(sf(x))
+
+        if (survivalProbability(x - 1) <= p) {
+            // No checks for x=0
+            // If x=0; sf(-1) = 1 and the condition is false as p<1 at this point.
+            x--;
+        } else if (survivalProbability(x) > p && x < Integer.MAX_VALUE) {
+            // The supported upper bound is max_value here as probabilityOfSuccess != 1
+            x++;
+        }
+
+        return x;
     }
 }

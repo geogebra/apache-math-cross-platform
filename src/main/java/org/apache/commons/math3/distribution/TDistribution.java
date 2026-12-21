@@ -172,6 +172,22 @@ public class TDistribution extends AbstractRealDistribution {
         return ret;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * Uses the symmetry {@code P(X > x) = P(X <= -x)}: the upper tail is the
+     * directly computed lower tail of the cdf. Ported from Commons Statistics.
+     * The inverse is the root search of {@link AbstractRealDistribution} on
+     * this survival function; Statistics uses {@code -inverseCumulativeProbability(p)},
+     * which in this fork is not accurate for small {@code p}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        return cumulativeProbability(-x);
+    }
+
     /** {@inheritDoc} */
     @Override
     protected double getSolverAbsoluteAccuracy() {

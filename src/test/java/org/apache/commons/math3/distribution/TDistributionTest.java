@@ -169,4 +169,55 @@ public class TDistributionTest extends RealDistributionAbstractTest {
         }
         return res;
     }
+
+    /**
+     * Survival values computed with mpmath at 50 digits as
+     * 0.5 * I(v / (v + x^2); v / 2, 1 / 2) for x > 0 (1 minus that for x < 0)
+     * at the exact double arguments; the values at 4200 and 6400 agree with
+     * the Commons Statistics test resource test.t.1.properties.
+     */
+    @Test
+    public void testSurvivalProbability() {
+        final TDistribution dist = new TDistribution(5);
+        final double[] x = {-2, 0.5, 2.5705818356363137, 10, 100, 4200, 6400, 1e10};
+        final double[] sf = {0.94903026058507082188, 0.31914943582046450335,
+                             0.025000000000000054884, 0.000085473787871481795353,
+                             9.4800071123118136943e-10, 7.261513520181651438e-18,
+                             8.8384046807252675539e-19, 9.4901672455623607787e-50};
+        for (int i = 0; i < x.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 1e-13);
+        }
+        SurvivalTestUtils.assertSurvivalPlusCumulativeIsOne(dist, x, 1e-15);
+        SurvivalTestUtils.assertRelative("df=1.5", 3.77085243201624592e-76,
+                                         new TDistribution(1.5).survivalProbability(1e50), 1e-13);
+        SurvivalTestUtils.assertRelative("df=30", 6.8630225972032013936e-28,
+                                         new TDistribution(30).survivalProbability(40), 1e-12);
+        Assert.assertEquals(0.5, dist.survivalProbability(0), 0);
+        Assert.assertEquals(0, dist.survivalProbability(Double.POSITIVE_INFINITY), 0);
+        Assert.assertEquals(1, dist.survivalProbability(Double.NEGATIVE_INFINITY), 0);
+    }
+
+    /**
+     * Inverse survival values computed with mpmath at 50 digits by bisection
+     * on the survival function for the exact double p.
+     */
+    @Test
+    public void testInverseSurvivalProbability() {
+        final TDistribution dist = new TDistribution(5);
+        final double[] p = {0.9, 0.1, 1e-10, 1e-20, 1e-100};
+        final double[] x = {-1.4758840488244812516, 1.4758840488244810353,
+                            156.82559270889431634, 15683.925454365775858,
+                            1.5683925590993378027e+20};
+        for (int i = 0; i < p.length; i++) {
+            // The root search stops within the solver absolute accuracy (1e-9).
+            Assert.assertEquals("p=" + p[i], x[i], dist.inverseSurvivalProbability(p[i]),
+                                1e-13 * Math.abs(x[i]) + 1e-9);
+        }
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, dist.inverseSurvivalProbability(1), 0);
+        SurvivalTestUtils.assertRoundTrip(dist, new double[] {0, 1, 10, 100, 4200, 1e10}, 1e-13, 1e-9);
+        // No finite variance: the bracket is found by doubling.
+        SurvivalTestUtils.assertRoundTrip(new TDistribution(1.5), new double[] {0.5, 10, 1e10, 1e50},
+                                          1e-13, 1e-9);
+    }
 }

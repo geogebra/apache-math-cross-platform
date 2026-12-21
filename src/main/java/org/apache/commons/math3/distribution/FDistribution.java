@@ -199,6 +199,31 @@ public class FDistribution extends AbstractRealDistribution {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * Computed as the regularized incomplete beta function
+     * {@code I(m / (m + n x); m / 2, n / 2)}, which keeps its relative accuracy
+     * in the upper tail. Ported from Commons Statistics, which uses this form
+     * for {@code n x > m} and the complement of the cdf's
+     * {@code I(n x / (m + n x); n / 2, m / 2)} otherwise; that complement is the
+     * same function, here evaluated with the exact argument {@code m / (m + n x)}
+     * instead of {@code 1 - n x / (m + n x)}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        if (x <= 0) {
+            return 1;
+        } else if (x == Double.POSITIVE_INFINITY) {
+            return 0;
+        }
+        final double n = numeratorDegreesOfFreedom;
+        final double m = denominatorDegreesOfFreedom;
+        return Beta.regularizedBeta(m / (m + n * x), 0.5 * m, 0.5 * n);
+    }
+
+    /**
      * Access the numerator degrees of freedom.
      *
      * @return the numerator degrees of freedom.

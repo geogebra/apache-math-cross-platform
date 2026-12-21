@@ -375,4 +375,60 @@ public class BetaDistributionTest {
 
         return new GTest().gTest(expected, observed);
     }
+
+    /**
+     * Survival values computed with mpmath at 50 digits as the regularized
+     * incomplete beta function I(x, 1; a, b) at the exact double arguments.
+     */
+    @Test
+    public void testSurvivalProbability() {
+        final BetaDistribution dist = new BetaDistribution(2, 5);
+        final double[] x = {0.1, 0.5, 0.9, 0.99, 0.999999};
+        final double[] sf = {0.88573499999999998907, 0.109375,
+                             0.000054999999999999940048, 5.9500000000000263789e-10,
+                             5.9999950008626690729e-30};
+        for (int i = 0; i < x.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 1e-13);
+        }
+        SurvivalTestUtils.assertSurvivalPlusCumulativeIsOne(dist, x, 1e-15);
+
+        final BetaDistribution skewed = new BetaDistribution(0.5, 30);
+        final double[] x2 = {0.01, 0.5, 0.9};
+        final double[] sf2 = {0.43933436890525121138, 1.3302059355529229579e-10,
+                              1.079341133724547351e-31};
+        for (int i = 0; i < x2.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x2[i], sf2[i], skewed.survivalProbability(x2[i]), 1e-13);
+        }
+
+        Assert.assertEquals(1, dist.survivalProbability(0), 0);
+        Assert.assertEquals(1, dist.survivalProbability(-0.5), 0);
+        Assert.assertEquals(0, dist.survivalProbability(1), 0);
+        Assert.assertEquals(0, dist.survivalProbability(1.5), 0);
+    }
+
+    /**
+     * Inverse survival values computed with mpmath at 50 digits by bisection
+     * on the survival function for the exact double p.
+     */
+    @Test
+    public void testInverseSurvivalProbability() {
+        final BetaDistribution dist = new BetaDistribution(2, 5);
+        final double[] p = {0.9, 0.1, 1e-10, 1e-20};
+        final double[] x = {0.09259525891312873737820523, 0.5103163065514916375298779,
+                            0.993003551336567791813602, 0.9999301164741526833450881};
+        // The root search stops within the solver absolute accuracy (1e-9).
+        for (int i = 0; i < p.length; i++) {
+            Assert.assertEquals("p=" + p[i], x[i], dist.inverseSurvivalProbability(p[i]), 1e-9);
+        }
+        final BetaDistribution skewed = new BetaDistribution(0.5, 30);
+        final double[] p2 = {0.5, 1e-10, 1e-50};
+        final double[] x2 = {0.007616525601879419774003293, 0.504660999249834182884547,
+                             0.9767654879934920854280075};
+        for (int i = 0; i < p2.length; i++) {
+            Assert.assertEquals("p=" + p2[i], x2[i], skewed.inverseSurvivalProbability(p2[i]), 1e-9);
+        }
+        Assert.assertEquals(1, dist.inverseSurvivalProbability(0), 0);
+        Assert.assertEquals(0, dist.inverseSurvivalProbability(1), 0);
+        SurvivalTestUtils.assertRoundTrip(dist, new double[] {0.1, 0.5, 0.9, 0.99, 0.9999}, 0, 1e-9);
+    }
 }

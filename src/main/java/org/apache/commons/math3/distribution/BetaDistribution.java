@@ -188,6 +188,26 @@ public class BetaDistribution extends AbstractRealDistribution {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * Computed as the complement of the regularized incomplete beta function,
+     * {@code I(1 - x; beta, alpha)}, which keeps its relative accuracy in the
+     * upper tail. Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        if (x <= 0) {
+            return 1;
+        } else if (x >= 1) {
+            return 0;
+        } else {
+            return Beta.regularizedBeta(1 - x, beta, alpha);
+        }
+    }
+
+    /**
      * Return the absolute accuracy setting of the solver used to estimate
      * inverse cumulative probabilities.
      *

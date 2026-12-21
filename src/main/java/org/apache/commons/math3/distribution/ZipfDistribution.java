@@ -162,6 +162,28 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
     /**
      * {@inheritDoc}
      *
+     * Computed as the sum of the terms omitted from the cumulative
+     * probability, {@code sum(k^-s, k = x + 1..N) / H(N, s)}, summed from the
+     * smallest term upwards, without forming {@code 1 - cdf} (ported from
+     * Commons Statistics; its Hurwitz zeta shortcut for large {@code N} is not
+     * available here, so the cost is {@code O(N - x)}).
+     */
+    @Override
+    public double survivalProbability(final int x) {
+        if (x <= 0) {
+            return 1.0;
+        } else if (x >= numberOfElements) {
+            return 0.0;
+        }
+
+        // Compute summation of terms omitted in the CDF.
+        // The raw sums in CDF(x) + SF(x) = N-th harmonic
+        return generalizedHarmonic(x + 1, numberOfElements, exponent) / nthHarmonic;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
      * For number of elements {@code N} and exponent {@code s}, the mean is
      * {@code Hs1 / Hs}, where
      * <ul>
@@ -239,6 +261,24 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
     private double generalizedHarmonic(final int n, final double m) {
         double value = 0;
         for (int k = n; k > 0; --k) {
+            value += 1.0 / Math.pow(k, m);
+        }
+        return value;
+    }
+
+    /**
+     * Calculates the partial sum {@code sum(1 / k^m, k = from..to)} of the
+     * generalized harmonic series, adding the terms from {@code to} down to
+     * {@code from} (smallest first for {@code m > 0}).
+     *
+     * @param from first term of the sum (at least 1)
+     * @param to last term of the sum
+     * @param m Exponent
+     * @return the partial sum
+     */
+    private static double generalizedHarmonic(final int from, final int to, final double m) {
+        double value = 0;
+        for (int k = to; k >= from; --k) {
             value += 1.0 / Math.pow(k, m);
         }
         return value;

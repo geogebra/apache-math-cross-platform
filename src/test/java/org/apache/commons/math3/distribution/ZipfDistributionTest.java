@@ -242,4 +242,86 @@ public class ZipfDistributionTest extends IntegerDistributionAbstractTest {
         System.out.println(sum);
     }
 
+    // -------------- survival function (ported from Commons Statistics)
+
+    /** Values from Commons Statistics test.zipf.3.properties (scipy.stats zipfian(2.23, 15)). */
+    @Test
+    public void testSurvivalProbabilityBody() {
+        final ZipfDistribution dist = new ZipfDistribution(15, 2.23);
+        verifySurvivalProbabilities(dist,
+            new int[] {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
+            new double[] {1., 0.3075325020097986, 0.15992701445937288, 0.10016585760839346,
+                          0.06870246038291498, 0.049573283443604024, 0.03683467156771332,
+                          0.027801697473517854, 0.021094999901518467, 0.01593750748702539,
+                          0.01185995655971061, 0.008563148175057236, 0.0058478019355387234,
+                          0.003576338667001895, 0.0016508814447150884, 0.},
+            5e-14);
+        // Commons Statistics test.zipf.1.properties
+        verifyInverseSurvivalProbabilities(new ZipfDistribution(10, 1.0),
+            new double[] {1, 0.999, 0.990, 0.975, 0.950, 0.6587, 0.6585, 0.001, 0.010, 0.025, 0.050, 0.100, 0},
+            new int[] {1, 1, 1, 1, 1, 1, 2, 10, 10, 10, 9, 8, 10});
+        for (int x = 0; x <= 16; x++) {
+            Assert.assertEquals(1.0, dist.survivalProbability(x) + dist.cumulativeProbability(x), 1e-15);
+        }
+    }
+
+    /**
+     * Upper tail values where 1 - cdf loses digits. Values for n = 1500 and 15000 from
+     * Commons Statistics test.zipf.5/6.properties (scipy.stats); values for n = 60 from
+     * Commons Statistics ZipfDistributionTest (Matlab VPA) and mpmath (50 digits).
+     */
+    @Test
+    public void testSurvivalProbabilityUpperTail() {
+        verifySurvivalProbabilities(new ZipfDistribution(1500, 2.23),
+            new int[] {1000, 1400, 1480, 1490, 1498, 1499, 1500},
+            new double[] {4.4244510744057607e-05, 6.0610877713223825e-06, 1.1393007716559116e-06,
+                          5.6538900821481440e-07, 1.1240479643928405e-07, 5.6160607179436723e-08, 0},
+            1e-12);
+        verifySurvivalProbabilities(new ZipfDistribution(15000, 1.03),
+            new int[] {14000, 14900, 14990, 14998, 14999, 15000},
+            new double[] {5.7940226224110197e-03, 5.6121713038718817e-04, 5.5948036817508440e-05,
+                          1.1186533445113472e-05, 5.5930746806645358e-06, 0},
+            1e-12);
+        final double k60e10 = 1.00099457512781807511565108861;
+        verifySurvivalProbabilities(new ZipfDistribution(60, 10),
+            new int[] {1, 2, 10, 57, 59},
+            new double[] {9.9358693096920804658e-4, 1.7994730706482663815e-5, 6.9199777944585744197e-11,
+                          0.00000000000000000593155740928262062795573723513 / k60e10,
+                          0.0000000000000000016538171687920201866246676489 / k60e10},
+            1e-14);
+        final double k60e505 = 1.00000000000000062803698427773;
+        verifySurvivalProbabilities(new ZipfDistribution(60, 50.5),
+            new int[] {57, 59},
+            new double[] {1.41783221158702775324465028711e-89 / k60e505,
+                          1.59720939322646230873883366414e-90 / k60e505},
+            1e-14);
+        verifySurvivalProbabilities(new ZipfDistribution(60, 100.5),
+            new int[] {57, 59},
+            new double[] {7.23087851232732627244617172568e-178, 1.9760564023408181841715991846e-179},
+            1e-14);
+    }
+
+    @Test
+    public void testSurvivalProbabilitySupportBounds() {
+        final ZipfDistribution dist = new ZipfDistribution(20, 1.5);
+        Assert.assertEquals(1.0, dist.survivalProbability(Integer.MIN_VALUE), 0.0);
+        Assert.assertEquals(1.0, dist.survivalProbability(0), 0.0);
+        Assert.assertEquals(dist.probability(20), dist.survivalProbability(19), 1e-16 * dist.probability(20));
+        Assert.assertEquals(0.0, dist.survivalProbability(20), 0.0);
+        Assert.assertEquals(0.0, dist.survivalProbability(Integer.MAX_VALUE), 0.0);
+        final ZipfDistribution one = new ZipfDistribution(1, 1.5);
+        Assert.assertEquals(1.0, one.survivalProbability(0), 0.0);
+        Assert.assertEquals(0.0, one.survivalProbability(1), 0.0);
+        verifyInverseSurvivalProbabilities(one, new double[] {1, 0.5, 0}, new int[] {1, 1, 1});
+    }
+
+    @Test
+    public void testInverseSurvivalProbabilityRoundTrip() {
+        final ZipfDistribution dist = new ZipfDistribution(60, 10);
+        verifyInverseSurvivalRoundTrip(dist, 1, 60);
+        verifyInverseSurvivalDefinition(dist, 1e-12, 1e-17, 0.3);
+        Assert.assertEquals(57, dist.inverseSurvivalProbability(5.93e-18));
+        Assert.assertEquals(58, dist.inverseSurvivalProbability(5.92e-18));
+        verifyInverseSurvivalRoundTrip(new ZipfDistribution(1500, 2.23), 1, 1500);
+    }
 }

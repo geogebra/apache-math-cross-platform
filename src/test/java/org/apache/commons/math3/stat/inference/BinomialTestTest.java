@@ -145,4 +145,25 @@ public class BinomialTestTest {
         Assert.assertEquals(0.0, bt.binomialTest(2000, 0, 0.5, AlternativeHypothesis.TWO_SIDED), 0);
         Assert.assertEquals(0.0, bt.binomialTest(2000, 2000, 0.5, AlternativeHypothesis.TWO_SIDED), 0);
     }
+    /**
+     * The GREATER_THAN p-value P(X >= k) must keep its relative accuracy when it is
+     * tiny; 1 - cdf(k - 1) returned 0 (or a value rounded to multiples of 1e-16).
+     * Reference values computed with exact rational arithmetic (Python fractions).
+     */
+    @Test
+    public void testGreaterThanPValueUpperTail() {
+        final BinomialTest bt = new BinomialTest();
+        final int[] trials = {1000, 100, 1000, 10};
+        final int[] successes = {100, 20, 15, 9};
+        final double[] probability = {0.01, 0.01, 0.01, 0.1};
+        final double[] expected = {8.2747768789139175487e-65, 2.4944165604029183208e-20,
+                                   8.2412319516088760646e-2, 9.1000000000000044964e-9};
+        for (int i = 0; i < expected.length; i++) {
+            final double pval = bt.binomialTest(trials[i], successes[i], probability[i],
+                                                AlternativeHypothesis.GREATER_THAN);
+            Assert.assertEquals("p-value " + i, expected[i], pval, expected[i] * 1e-12);
+        }
+        // k = 0: P(X >= 0) = 1
+        Assert.assertEquals(1.0, bt.binomialTest(10, 0, 0.3, AlternativeHypothesis.GREATER_THAN), 0.0);
+    }
 }

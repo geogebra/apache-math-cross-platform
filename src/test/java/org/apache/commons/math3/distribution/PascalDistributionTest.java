@@ -129,4 +129,68 @@ public class PascalDistributionTest extends IntegerDistributionAbstractTest {
         Assert.assertEquals(dist.getNumericalMean(), ( 25d * 0.3d ) / 0.7d, tol);
         Assert.assertEquals(dist.getNumericalVariance(), ( 25d * 0.3d ) / (0.7d * 0.7d), tol);
     }
+    // -------------- survival function (ported from Commons Statistics)
+
+    /** Values from Commons Statistics test.pascal.1.properties. */
+    @Test
+    public void testSurvivalProbabilityBody() {
+        final PascalDistribution dist = new PascalDistribution(10, 0.7);
+        verifySurvivalProbabilities(dist,
+            new int[] {-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+            new double[] {1.0000000000000000000, 0.9717524750999999572, 0.8870099004000000509,
+                          0.7471846521450000722, 0.5793943542390000978, 0.4157988137806499784,
+                          0.2783785597956361380, 0.1753133693068757160, 0.1046400958288684485,
+                          0.0595858839866388185, 0.0325533568813010446, 0.0171448164312584528,
+                          0.0087401580039625278},
+            1e-14);
+        verifyInverseSurvivalProbabilities(dist,
+            new double[] {1, 0.999, 0.990, 0.975, 0.950, 0.900, 0.001, 0.010, 0.025, 0.050, 0.100, 0},
+            new int[] {0, 0, 0, 0, 1, 1, 14, 11, 10, 9, 8, Integer.MAX_VALUE});
+        for (int x = -1; x <= 40; x++) {
+            Assert.assertEquals(1.0, dist.survivalProbability(x) + dist.cumulativeProbability(x), 1e-15);
+        }
+    }
+
+    /**
+     * Upper tail values where 1 - cdf loses all digits. Values for x = 47, 52 from
+     * Commons Statistics test.pascal.1.properties, the others computed with mpmath
+     * (50 digits) as I_{1-p}(x + 1, r) at the exact double p.
+     */
+    @Test
+    public void testSurvivalProbabilityUpperTail() {
+        verifySurvivalProbabilities(new PascalDistribution(10, 0.7),
+            new int[] {47, 52, 100, 200},
+            new double[] {3.1403888119656772712e-17, 1.7075879020163069251e-19,
+                          3.010375385360468605e-42, 6.0303632758470541767e-92},
+            1e-12);
+        verifySurvivalProbabilities(new PascalDistribution(3, 0.1),
+            new int[] {10, 100, 300, 1000},
+            new double[] {8.6611724520839998339e-1, 1.4967082659166659555e-3,
+                          8.1899822905514389538e-12, 8.0480714306856488092e-43},
+            1e-12);
+    }
+
+    @Test
+    public void testSurvivalProbabilitySupportBounds() {
+        final PascalDistribution dist = new PascalDistribution(10, 0.7);
+        Assert.assertEquals(1.0, dist.survivalProbability(Integer.MIN_VALUE), 0.0);
+        Assert.assertEquals(1.0, dist.survivalProbability(-1), 0.0);
+        Assert.assertEquals(0.0, dist.survivalProbability(Integer.MAX_VALUE), 0.0);
+        // degenerate p = 1: all mass at 0 (Commons Statistics test.pascal.2.properties)
+        final PascalDistribution one = new PascalDistribution(5, 1.0);
+        Assert.assertEquals(1.0, one.survivalProbability(-1), 0.0);
+        Assert.assertEquals(0.0, one.survivalProbability(0), 0.0);
+        Assert.assertEquals(0.0, one.survivalProbability(10), 0.0);
+        verifyInverseSurvivalProbabilities(one, new double[] {1, 0.9, 0.5}, new int[] {0, 0, 0});
+    }
+
+    @Test
+    public void testInverseSurvivalProbabilityRoundTrip() {
+        final PascalDistribution dist = new PascalDistribution(10, 0.7);
+        verifyInverseSurvivalRoundTrip(dist, 0, 500);
+        verifyInverseSurvivalDefinition(dist, 1e-20, 1e-100, 1e-300, 0.3, 0.9);
+        Assert.assertEquals(47, dist.inverseSurvivalProbability(3.2e-17));
+        Assert.assertEquals(48, dist.inverseSurvivalProbability(3.1e-17));
+        verifyInverseSurvivalDefinition(new PascalDistribution(3, 0.1), 1e-20, 1e-100, 1e-300);
+    }
 }

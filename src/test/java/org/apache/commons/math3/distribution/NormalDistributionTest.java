@@ -211,4 +211,83 @@ public class NormalDistributionTest extends RealDistributionAbstractTest {
         Assert.assertEquals(dist.getNumericalMean(), -2000.9, tol);
         Assert.assertEquals(dist.getNumericalVariance(), 10.4 * 10.4, tol);
     }
+
+    /**
+     * Survival function values. The body values for N(2.1, 1.4) and the points
+     * 14.5 and 13.9 are from the Commons Statistics test resource
+     * test.normal.1.properties; the others were computed with mpmath at 50 digits,
+     * evaluating 0.5 * erfc((x - mean) / (sd * sqrt(2))) at the exact double arguments.
+     */
+    @Test
+    public void testSurvivalProbability() {
+        final NormalDistribution dist = new NormalDistribution(2.1, 1.4);
+        final double[] x = {-2.226325228634938, -0.643949578356075, 0.305827808237559,
+                            6.42632522863494, 4.40279507773206, 3.89417219176244,
+                            -5, 14.5, 13.9, 30, 50};
+        final double[] sf = {0.99899999999999999911182, 0.97499999999999997779554,
+                             0.90000000000000002220446, 0.00099999999999999806925,
+                             0.05000000000000011379786, 0.10000000000000008881784,
+                             0.99999980257976868645, 4.10456525339190342717686865166e-19,
+                             1.74955280069751640746342569694e-17, 1.1501740856716854452e-88,
+                             7.4131925923243592106e-257};
+        for (int i = 0; i < x.length; i++) {
+            // The fork's erfc is accurate to about 1e-13 relative in the far tail.
+            SurvivalTestUtils.assertRelative("x=" + x[i], sf[i], dist.survivalProbability(x[i]), 5e-13);
+        }
+        SurvivalTestUtils.assertSurvivalPlusCumulativeIsOne(dist, x, 1e-15);
+
+        final NormalDistribution std = new NormalDistribution(0, 1);
+        final double[] z = {0.5, 3, 8.5, 10, 20, 30, 37};
+        final double[] sfz = {0.30853753872598689636, 0.0013498980316300945267,
+                              9.4795348222033183542e-18, 7.619853024160526066e-24,
+                              2.7536241186062336951e-89, 4.9067139271481870595e-198,
+                              5.7255712225245768227e-300};
+        for (int i = 0; i < z.length; i++) {
+            // The fork's erfc is accurate to about 1e-13 relative in the far tail.
+            SurvivalTestUtils.assertRelative("z=" + z[i], sfz[i], std.survivalProbability(z[i]), 5e-13);
+            // Symmetry with the lower tail of the cdf.
+            Assert.assertEquals(std.cumulativeProbability(-z[i]), std.survivalProbability(z[i]), 0);
+        }
+
+        Assert.assertEquals(0, std.survivalProbability(Double.POSITIVE_INFINITY), 0);
+        Assert.assertEquals(0, std.survivalProbability(Double.MAX_VALUE), 0);
+        Assert.assertEquals(0, std.survivalProbability(40), 0);
+        Assert.assertEquals(1, std.survivalProbability(-40), 0);
+        Assert.assertEquals(1, std.survivalProbability(Double.NEGATIVE_INFINITY), 0);
+        Assert.assertEquals(0.5, std.survivalProbability(0), 0);
+    }
+
+    /**
+     * Inverse survival values computed with mpmath at 50 digits as the root of
+     * 0.5 * erfc(z / sqrt(2)) = p for the exact double p.
+     */
+    @Test
+    public void testInverseSurvivalProbability() {
+        final NormalDistribution std = new NormalDistribution(0, 1);
+        final double[] p = {0.9, 0.5, 0.1, 1e-3, 1e-10, 1e-20, 1e-100, 1e-300};
+        final double[] z = {-1.2815515655446005935, 0.0, 1.2815515655446004353,
+                            3.0902323061678135354, 6.3613409024040561991,
+                            9.2623400897984075796, 21.273453560965324294,
+                            37.047096299361199237};
+        for (int i = 0; i < p.length; i++) {
+            SurvivalTestUtils.assertRelative("p=" + p[i], z[i], std.inverseSurvivalProbability(p[i]), 1e-15);
+        }
+
+        final NormalDistribution dist = new NormalDistribution(2.1, 1.4);
+        final double[] p2 = {0.9, 0.1, 1e-20, 1e-100};
+        final double[] x2 = {0.30582780823755937176, 3.8941721917624405845,
+                             15.067276125717769878, 31.882834985351452211};
+        for (int i = 0; i < p2.length; i++) {
+            SurvivalTestUtils.assertRelative("p=" + p2[i], x2[i], dist.inverseSurvivalProbability(p2[i]), 1e-15);
+        }
+
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseSurvivalProbability(0), 0);
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, dist.inverseSurvivalProbability(1), 0);
+        // The quantile of the subnormal probabilities is still finite.
+        Assert.assertTrue(std.inverseSurvivalProbability(Double.MIN_VALUE) < 39);
+
+        // Below the mean p is close to 1 and only determines x to about 1e-13.
+        SurvivalTestUtils.assertRoundTrip(dist, new double[] {-3, 0, 2.1, 5, 10, 20, 30, 50},
+                                          1e-14, 1e-12);
+    }
 }

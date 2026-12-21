@@ -324,4 +324,100 @@ public class ZipfDistributionTest extends IntegerDistributionAbstractTest {
         Assert.assertEquals(58, dist.inverseSurvivalProbability(5.92e-18));
         verifyInverseSurvivalRoundTrip(new ZipfDistribution(1500, 2.23), 1, 1500);
     }
+
+    /**
+     * Survival values in the head of the distribution (survival probability
+     * above 1/2), computed from the head sum. Reference values computed with
+     * mpmath (50 and 80 digits, agreeing) as
+     * (zeta(s, x + 1) - zeta(s, N + 1)) / (zeta(s, 1) - zeta(s, N + 1)),
+     * with harmonic numbers for s = 1.
+     */
+    @Test
+    public void testSurvivalProbabilityHead() {
+        verifySurvivalProbabilities(new ZipfDistribution(100000, 1.0),
+            new int[] {1, 10, 100, 200},
+            new double[] {0.91728801378753094147, 0.75773921816101820595,
+                          0.57094170228211975853, 0.51381638526251265664},
+            1e-14);
+        verifySurvivalProbabilities(new ZipfDistribution(100000, 0.5),
+            new int[] {1, 1000, 20000},
+            new double[] {0.99841520580530420728, 0.90205812008249872413,
+                          0.55406126953570872958},
+            1e-14);
+    }
+
+    /**
+     * The survival function switches from the head sum to the tail sum where
+     * the cumulative probability passes 1/2; it must not increase across it.
+     */
+    @Test
+    public void testSurvivalProbabilityMonotoneAtSwitchPoint() {
+        final int[] n = {1000, 100000};
+        final double[] exponents = {0.01, 0.5, 1, 2, 5};
+        for (final int ni : n) {
+            for (final double s : exponents) {
+                final ZipfDistribution dist = new ZipfDistribution(null, ni, s);
+                final int median = dist.inverseCumulativeProbability(0.5);
+                double previous = dist.survivalProbability(Math.max(0, median - 200) - 1);
+                for (int x = Math.max(0, median - 200); x <= Math.min(ni, median + 200); x++) {
+                    final double sf = dist.survivalProbability(x);
+                    Assert.assertTrue("n=" + ni + " s=" + s + " x=" + x, sf <= previous);
+                    previous = sf;
+                }
+            }
+        }
+    }
+
+    /**
+     * The inverse decides most bisection steps from the head sum, without the
+     * O(N - x) tail sum of the survival function: it must still return the
+     * smallest x with sf(x) <= p, also for p equal to (or next to) a value of
+     * the survival function.
+     */
+    @Test
+    public void testInverseSurvivalProbabilityDefinition() {
+        final int[] n = {1000, 100000};
+        final double[] exponents = {0.01, 0.5, 1, 2, 5};
+        for (final int ni : n) {
+            for (final double s : exponents) {
+                final ZipfDistribution dist = new ZipfDistribution(null, ni, s);
+                verifyInverseSurvivalDefinition(dist, 0.999, 0.9, 0.7, 0.5, 0.3, 0.1, 1e-2, 1e-3, 1e-6, 1e-9);
+                for (int x = 1; x < ni; x += ni / 50 + 1) {
+                    final double sf = dist.survivalProbability(x);
+                    if (sf > 0 && sf < 1) {
+                        verifyInverseSurvivalDefinition(dist, sf, Math.nextUp(sf), FastMath.nextAfter(sf, 0));
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The inverse must not evaluate the survival function on the first half
+     * of the support (where its tail sum costs O(N - x) >= O(N / 2)) at every
+     * bisection step: with N = 100000 the bisection takes about 17 steps.
+     */
+    @Test
+    public void testInverseSurvivalProbabilityEvaluatesFewTailSums() {
+        final int n = 100000;
+        final int[] calls = {0};
+        final ZipfDistribution dist = new ZipfDistribution(null, n, 1.0) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public double survivalProbability(int x) {
+                if (x <= n / 2) {
+                    calls[0]++;
+                }
+                return super.survivalProbability(x);
+            }
+        };
+        for (final double p : new double[] {0.9, 0.6, 0.5, 0.3, 0.1, 1e-3}) {
+            calls[0] = 0;
+            final int x = dist.inverseSurvivalProbability(p);
+            Assert.assertTrue("p=" + p + ": " + calls[0] + " survival function evaluations", calls[0] <= 3);
+            verifyInverseSurvivalDefinition(dist, p);
+            Assert.assertEquals(dist.inverseCumulativeProbability(1 - p), x);
+        }
+    }
 }

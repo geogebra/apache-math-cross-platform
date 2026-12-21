@@ -21,6 +21,7 @@ import org.apache.commons.math3.exception.NotStrictlyPositiveException;
 import org.apache.commons.math3.exception.util.LocalizedFormats;
 import org.apache.commons.math3.random.RandomGenerator;
 import org.apache.commons.math3.random.Well19937c;
+import org.apache.commons.math3.util.Precision;
 
 /**
  * Implementation of the Zipf distribution.
@@ -166,7 +167,11 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
      * probability, {@code sum(k^-s, k = x + 1..N) / H(N, s)}, summed from the
      * smallest term upwards, without forming {@code 1 - cdf} (ported from
      * Commons Statistics; its Hurwitz zeta shortcut for large {@code N} is not
-     * available here, so the cost is {@code O(N - x)}).
+     * available here, so the cost is {@code O(N - x)}). In the head of the
+     * distribution, where the head sum {@code H(x, s) = sum(k^-s, k = 1..x)} of
+     * the cumulative probability is at most {@code H(N, s) / 2}, it is computed
+     * as {@code (H(N, s) - H(x, s)) / H(N, s)} instead, at cost {@code O(x)}
+     * and without loss of accuracy as the result is at least 1/2.
      */
     @Override
     public double survivalProbability(final int x) {
@@ -176,9 +181,80 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
             return 0.0;
         }
 
-        // Compute summation of terms omitted in the CDF.
-        // The raw sums in CDF(x) + SF(x) = N-th harmonic
+        // The head sum H(x, s) exceeds H(N, s) / 2 for x > N / 2 (decreasing
+        // terms): only try it on the first half of the support
+        if (x <= numberOfElements - x) {
+            final double head = generalizedHarmonic(x, exponent);
+            if (head <= 0.5 * nthHarmonic) {
+                return (nthHarmonic - head) / nthHarmonic;
+            }
+        }
+        return tailSurvivalProbability(x);
+    }
+
+    /**
+     * Computes the survival probability as the sum of the terms omitted in the
+     * cumulative probability. The raw sums in CDF(x) + SF(x) = N-th harmonic.
+     *
+     * @param x Point at which the survival function is evaluated, in {@code [1, N)}.
+     * @return {@code sum(k^-s, k = x + 1..N) / H(N, s)}.
+     */
+    private double tailSurvivalProbability(final int x) {
         return generalizedHarmonic(x + 1, numberOfElements, exponent) / nthHarmonic;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * The bisection of the base class, deciding the steps on the first half
+     * of the support from the head sum: {@code (H(N, s) - H(x, s)) / H(N, s)},
+     * at cost {@code O(x)}, is the survival probability where
+     * {@code H(x, s) <= H(N, s) / 2}, and elsewhere differs from the computed
+     * survival probability (the tail sum, at cost {@code O(N - x)}) by less
+     * than {@code 8 (N + 8)} times the unit roundoff, a bound on the rounding
+     * errors of the three sums. Only steps whose head value is within that
+     * distance of {@code p} evaluate the tail sum, so the result is the one of
+     * the plain bisection on {@link #survivalProbability(int)}, and an answer
+     * in the head of the distribution costs about as much as
+     * {@link #inverseCumulativeProbability(double)}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    protected int solveInverseSurvivalProbability(final double p, int lower, int upper) {
+        final double tolerance = 8 * (numberOfElements + 8.0) * Precision.EPSILON;
+        while (lower + 1 < upper) {
+            int xm = (lower + upper) / 2;
+            if (xm < lower || xm > upper) {
+                // Overflow
+                xm = lower + (upper - lower) / 2;
+            }
+
+            final boolean belowP;
+            if (xm >= 1 && xm <= numberOfElements - xm) {
+                final double head = generalizedHarmonic(xm, exponent);
+                final double sf = (nthHarmonic - head) / nthHarmonic;
+                if (head <= 0.5 * nthHarmonic) {
+                    // Exactly survivalProbability(xm)
+                    belowP = sf <= p;
+                } else if (sf > p + tolerance) {
+                    belowP = false;
+                } else if (sf < p - tolerance) {
+                    belowP = true;
+                } else {
+                    belowP = tailSurvivalProbability(xm) <= p;
+                }
+            } else {
+                belowP = survivalProbability(xm) <= p;
+            }
+
+            if (belowP) {
+                upper = xm;
+            } else {
+                lower = xm;
+            }
+        }
+        return upper;
     }
 
     /**

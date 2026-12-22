@@ -188,6 +188,57 @@ public class BetaDistribution extends AbstractRealDistribution {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * Computed as the complement of the regularized incomplete beta function,
+     * {@code I(1 - x; beta, alpha)}, which keeps its relative accuracy in the
+     * upper tail, where the fork's
+     * {@link Beta#regularizedBeta(double, double, double)} evaluates the
+     * cumulative probability {@code I(x; alpha, beta)} as
+     * {@code 1 - I(1 - x; beta, alpha)} (above its switch point, about
+     * {@code x > (alpha + 1) / (alpha + beta + 2)}). Below it, this returns
+     * {@code 1 - cumulativeProbability(x)}: there the fork evaluates
+     * {@code I(1 - x; beta, alpha)} as {@code 1 - I(1 - (1 - x); alpha, beta)},
+     * which loses the digits of a small {@code x}. Ported from Commons
+     * Statistics, whose complement of the regularized beta function never
+     * forms {@code 1 - x}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        if (x <= 0) {
+            return 1;
+        } else if (x >= 1) {
+            return 0;
+        } else if (isComplemented(x, alpha, beta)) {
+            // cumulativeProbability(x) is 1 minus this value
+            return Beta.regularizedBeta(1 - x, beta, alpha);
+        } else {
+            return 1 - cumulativeProbability(x);
+        }
+    }
+
+    /**
+     * Tests whether {@link Beta#regularizedBeta(double, double, double)}
+     * evaluates {@code I(x; a, b)} as the complement {@code 1 - I(1 - x; b, a)}
+     * (the condition is copied from that method). Where it does,
+     * {@code I(1 - x; b, a)} is evaluated directly and is a more accurate
+     * upper tail than {@code 1 - I(x; a, b)}; where it does not,
+     * {@code 1 - I(x; a, b)} is at least as accurate as the complement,
+     * which would be evaluated as {@code 1 - I(1 - (1 - x); a, b)}.
+     *
+     * @param x Argument of the regularized beta function.
+     * @param a First parameter of the regularized beta function.
+     * @param b Second parameter of the regularized beta function.
+     * @return {@code true} if {@code I(x; a, b)} is computed as a complement.
+     */
+    static boolean isComplemented(double x, double a, double b) {
+        return x > (a + 1) / (2 + b + a) &&
+               1 - x <= (b + 1) / (2 + b + a);
+    }
+
+    /**
      * Return the absolute accuracy setting of the solver used to estimate
      * inverse cumulative probabilities.
      *

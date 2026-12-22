@@ -357,6 +357,25 @@ public class GammaDistribution extends AbstractRealDistribution {
         return ret;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as the regularized upper incomplete gamma function
+     * {@code Q(shape, x / scale)}, which keeps its relative accuracy in the
+     * upper tail. Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        if (x <= 0) {
+            return 1;
+        } else if (x == Double.POSITIVE_INFINITY) {
+            return 0;
+        }
+        return Gamma.regularizedGammaQ(shape, x / scale);
+    }
+
     /** {@inheritDoc} */
     @Override
     protected double getSolverAbsoluteAccuracy() {

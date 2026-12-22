@@ -189,6 +189,32 @@ public class PascalDistribution extends AbstractIntegerDistribution {
     /**
      * {@inheritDoc}
      *
+     * Computed directly as the complement of the regularized incomplete beta
+     * function, {@code I_(1-p)(x + 1, r)}, without forming {@code 1 - cdf}
+     * (ported from Commons Statistics), where the fork's
+     * {@link Beta#regularizedBeta(double, double, double)} evaluates the
+     * cumulative probability {@code I_p(r, x + 1)} as
+     * {@code 1 - I_(1-p)(x + 1, r)} (see {@link BetaDistribution#isComplemented}).
+     * Elsewhere this returns {@code 1 - cumulativeProbability(x)}: there the
+     * fork would evaluate the complement as {@code 1 - I_(1-(1-p))(r, x + 1)},
+     * which loses the digits of a small {@code p}.
+     */
+    @Override
+    public double survivalProbability(int x) {
+        if (x < 0) {
+            return 1.0;
+        } else if (BetaDistribution.isComplemented(probabilityOfSuccess,
+                                                   numberOfSuccesses, x + 1.0)) {
+            // cumulativeProbability(x) is 1 minus this value
+            return Beta.regularizedBeta(1.0 - probabilityOfSuccess,
+                    x + 1.0, numberOfSuccesses);
+        }
+        return 1.0 - cumulativeProbability(x);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
      * For number of successes {@code r} and probability of success {@code p},
      * the mean is {@code r * (1 - p) / p}.
      */

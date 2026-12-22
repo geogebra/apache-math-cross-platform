@@ -142,6 +142,26 @@ public class BinomialDistribution extends AbstractIntegerDistribution {
     /**
      * {@inheritDoc}
      *
+     * Computed directly as the regularized incomplete beta function
+     * {@code I_p(x + 1, n - x)} without forming {@code 1 - cdf}, and as
+     * {@code p^n} for {@code x = n - 1} (ported from Commons Statistics).
+     */
+    @Override
+    public double survivalProbability(int x) {
+        if (x < 0) {
+            return 1.0;
+        } else if (x >= numberOfTrials) {
+            return 0.0;
+        } else if (x == numberOfTrials - 1) {
+            return Math.pow(probabilityOfSuccess, numberOfTrials);
+        }
+        return Beta.regularizedBeta(probabilityOfSuccess,
+                x + 1.0, (double) numberOfTrials - x);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
      * For {@code n} trials and probability parameter {@code p}, the mean is
      * {@code n * p}.
      */

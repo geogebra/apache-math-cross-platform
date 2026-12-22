@@ -35,6 +35,7 @@ import org.apache.commons.math3.exception.util.LocalizedFormats;
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.apache.commons.math3.stat.descriptive.SummaryStatistics;
 import org.apache.commons.math3.util.MathUtils;
+import org.apache.commons.math3.util.Precision;
 
 /**
  * <p>Represents an <a href="http://http://en.wikipedia.org/wiki/Empirical_distribution_function">
@@ -703,7 +704,70 @@ public class EmpiricalDistribution extends AbstractRealDistribution {
         if (pCrit <= 0) {
             return lower;
         }
-        return kernel.inverseCumulativeProbability(kBminus + pCrit * kB / pB);
+
+        final double cP = kBminus + pCrit * kB / pB;
+
+        return Precision.equals(cP, 1d) ?
+            kernel.inverseCumulativeProbability(1d) :
+            kernel.inverseCumulativeProbability(cP);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The survival function of this distribution is
+     * {@code 1 - cumulativeProbability(x)}. This mirrors
+     * {@link #inverseCumulativeProbability(double)} with the bin search done
+     * on the survival function: it finds the first bin whose upper end has a
+     * survival probability of at most {@code p} (evaluated as in
+     * {@link #cumulativeProbability(double)}), and inverts the within-bin
+     * kernel at the mass of the bin that lies below the result, the survival
+     * probability at the lower end of the bin minus {@code p}. Like the inverse
+     * cdf it lands exactly on the atoms of bins with a constant kernel, where
+     * the root search of the default implementation would stop within its
+     * absolute accuracy of the jump, or fail to bracket an atom at the support
+     * lower bound; unlike {@code inverseCumulativeProbability(1 - p)} it does
+     * not pass an atom when {@code 1 - p} rounds up.</p>
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(final double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+
+        if (p == 1.0) {
+            return getSupportLowerBound();
+        }
+
+        if (p == 0.0) {
+            return getSupportUpperBound();
+        }
+
+        int i = 0;
+        while (i < binCount - 1 && 1 - (pBminus(i) + pB(i)) > p) {
+            i++;
+        }
+
+        final RealDistribution kernel = getKernel(binStats.get(i));
+        final double kB = kB(i);
+        final double[] binBounds = getUpperBounds();
+        final double lower = i == 0 ? min : binBounds[i - 1];
+        final double kBminus = kernel.cumulativeProbability(lower);
+        final double pB = pB(i);
+        final double pBminus = pBminus(i);
+        // At most pB: the bin search rounds differently
+        final double pCrit = Math.min((1 - pBminus) - p, pB);
+        if (pCrit <= 0) {
+            return lower;
+        }
+
+        final double cP = Math.min(kBminus + pCrit * kB / pB, 1);
+
+        return Precision.equals(cP, 1d) ?
+            kernel.inverseCumulativeProbability(1d) :
+            kernel.inverseCumulativeProbability(cP);
     }
 
     /**
@@ -830,14 +894,16 @@ public class EmpiricalDistribution extends AbstractRealDistribution {
 
     /**
      * The within-bin smoothing kernel. Returns a Gaussian distribution
-     * parameterized by {@code bStats}, unless the bin contains only one
-     * observation, in which case a constant distribution is returned.
+     * parameterized by {@code bStats}, unless the bin contains less than
+     * four observations or its values have zero variance, in which case a
+     * constant distribution is returned.
      *
      * @param bStats summary statistics for the bin
      * @return within-bin kernel parameterized by bStats
      */
     protected RealDistribution getKernel(SummaryStatistics bStats) {
-        if (bStats.getN() == 1 || bStats.getVariance() == 0) {
+        if (bStats.getN() <= 3 ||
+            bStats.getVariance() == 0) {
             return new ConstantRealDistribution(bStats.getMean());
         } else {
             return new NormalDistribution(randomData.getRandomGenerator(),

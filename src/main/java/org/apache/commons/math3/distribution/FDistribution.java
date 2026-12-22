@@ -199,6 +199,48 @@ public class FDistribution extends AbstractRealDistribution {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * Computed as the regularized incomplete beta function
+     * {@code I(m / (m + n x); m / 2, n / 2)}, which keeps its relative accuracy
+     * in the upper tail, where the fork's
+     * {@link Beta#regularizedBeta(double, double, double)} evaluates the
+     * cumulative probability {@code I(n x / (m + n x); n / 2, m / 2)} as a
+     * complement (see {@link BetaDistribution#isComplemented}); that
+     * complement is the same function, here evaluated with the argument
+     * {@code m / (m + n x)} instead of {@code 1 - n x / (m + n x)}. Elsewhere
+     * this returns {@code 1 - cumulativeProbability(x)}: there
+     * {@code m / (m + n x)} is large and the complement would be evaluated
+     * with the lost digits of {@code 1 - m / (m + n x)}. Commons Statistics
+     * switches between the two forms at {@code n x = m}, using a complement of
+     * the regularized beta function that the fork does not have.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        if (x <= 0) {
+            return 1;
+        } else if (x == Double.POSITIVE_INFINITY) {
+            return 0;
+        }
+        final double n = numeratorDegreesOfFreedom;
+        final double m = denominatorDegreesOfFreedom;
+        final double nx = n * x;
+        if (nx == Double.POSITIVE_INFINITY) {
+            // m / (m + n x) is (m / n) / x to double precision, and positive
+            // (possibly subnormal): for small m the far tail is heavy
+            return Beta.regularizedBeta((m / n) / x, 0.5 * m, 0.5 * n);
+        }
+        // The argument and parameters of cumulativeProbability(x)
+        final double z = (n * x) / (m + n * x);
+        if (BetaDistribution.isComplemented(z, 0.5 * n, 0.5 * m)) {
+            return Beta.regularizedBeta(m / (m + n * x), 0.5 * m, 0.5 * n);
+        }
+        return 1 - cumulativeProbability(x);
+    }
+
+    /**
      * Access the numerator degrees of freedom.
      *
      * @return the numerator degrees of freedom.

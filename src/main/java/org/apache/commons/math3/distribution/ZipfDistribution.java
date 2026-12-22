@@ -21,6 +21,7 @@ import org.apache.commons.math3.exception.NotStrictlyPositiveException;
 import org.apache.commons.math3.exception.util.LocalizedFormats;
 import org.apache.commons.math3.random.RandomGenerator;
 import org.apache.commons.math3.random.Well19937c;
+import org.apache.commons.math3.util.Precision;
 
 /**
  * Implementation of the Zipf distribution.
@@ -43,11 +44,13 @@ import org.apache.commons.math3.random.Well19937c;
  */
 public class ZipfDistribution extends AbstractIntegerDistribution {
     /** Serializable version identifier. */
-    private static final long serialVersionUID = -140627372283420404L;
+    private static final long serialVersionUID = 20150501L;
     /** Number of elements. */
     private final int numberOfElements;
     /** Exponent parameter of the distribution. */
     private final double exponent;
+    /** Cached values of the nth generalized harmonic. */
+    private final double nthHarmonic;
     /** Cached numerical mean */
     private double numericalMean = Double.NaN;
     /** Whether or not the numerical mean has been calculated */
@@ -106,6 +109,7 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
 
         this.numberOfElements = numberOfElements;
         this.exponent = exponent;
+        this.nthHarmonic = generalizedHarmonic(numberOfElements, exponent);
     }
 
     /**
@@ -132,7 +136,7 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
             return 0.0;
         }
 
-        return (1.0 / Math.pow(x, exponent)) / generalizedHarmonic(numberOfElements, exponent);
+        return (1.0 / Math.pow(x, exponent)) / nthHarmonic;
     }
 
     /** {@inheritDoc} */
@@ -142,7 +146,7 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
             return Double.NEGATIVE_INFINITY;
         }
 
-        return -Math.log(x) * exponent - Math.log(generalizedHarmonic(numberOfElements, exponent));
+        return -Math.log(x) * exponent - Math.log(nthHarmonic);
     }
 
     /** {@inheritDoc} */
@@ -153,7 +157,104 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
             return 1.0;
         }
 
-        return generalizedHarmonic(x, exponent) / generalizedHarmonic(numberOfElements, exponent);
+        return generalizedHarmonic(x, exponent) / nthHarmonic;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as the sum of the terms omitted from the cumulative
+     * probability, {@code sum(k^-s, k = x + 1..N) / H(N, s)}, summed from the
+     * smallest term upwards, without forming {@code 1 - cdf} (ported from
+     * Commons Statistics; its Hurwitz zeta shortcut for large {@code N} is not
+     * available here, so the cost is {@code O(N - x)}). In the head of the
+     * distribution, where the head sum {@code H(x, s) = sum(k^-s, k = 1..x)} of
+     * the cumulative probability is at most {@code H(N, s) / 2}, it is computed
+     * as {@code (H(N, s) - H(x, s)) / H(N, s)} instead, at cost {@code O(x)}
+     * and without loss of accuracy as the result is at least 1/2.
+     */
+    @Override
+    public double survivalProbability(final int x) {
+        if (x <= 0) {
+            return 1.0;
+        } else if (x >= numberOfElements) {
+            return 0.0;
+        }
+
+        // The head sum H(x, s) exceeds H(N, s) / 2 for x > N / 2 (decreasing
+        // terms): only try it on the first half of the support
+        if (x <= numberOfElements - x) {
+            final double head = generalizedHarmonic(x, exponent);
+            if (head <= 0.5 * nthHarmonic) {
+                return (nthHarmonic - head) / nthHarmonic;
+            }
+        }
+        return tailSurvivalProbability(x);
+    }
+
+    /**
+     * Computes the survival probability as the sum of the terms omitted in the
+     * cumulative probability. The raw sums in CDF(x) + SF(x) = N-th harmonic.
+     *
+     * @param x Point at which the survival function is evaluated, in {@code [1, N)}.
+     * @return {@code sum(k^-s, k = x + 1..N) / H(N, s)}.
+     */
+    private double tailSurvivalProbability(final int x) {
+        return generalizedHarmonic(x + 1, numberOfElements, exponent) / nthHarmonic;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * The bisection of the base class, deciding the steps on the first half
+     * of the support from the head sum: {@code (H(N, s) - H(x, s)) / H(N, s)},
+     * at cost {@code O(x)}, is the survival probability where
+     * {@code H(x, s) <= H(N, s) / 2}, and elsewhere differs from the computed
+     * survival probability (the tail sum, at cost {@code O(N - x)}) by less
+     * than {@code 8 (N + 8)} times the unit roundoff, a bound on the rounding
+     * errors of the three sums. Only steps whose head value is within that
+     * distance of {@code p} evaluate the tail sum, so the result is the one of
+     * the plain bisection on {@link #survivalProbability(int)}, and an answer
+     * in the head of the distribution costs about as much as
+     * {@link #inverseCumulativeProbability(double)}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    protected int solveInverseSurvivalProbability(final double p, int lower, int upper) {
+        final double tolerance = 8 * (numberOfElements + 8.0) * Precision.EPSILON;
+        while (lower + 1 < upper) {
+            int xm = (lower + upper) / 2;
+            if (xm < lower || xm > upper) {
+                // Overflow
+                xm = lower + (upper - lower) / 2;
+            }
+
+            final boolean belowP;
+            if (xm >= 1 && xm <= numberOfElements - xm) {
+                final double head = generalizedHarmonic(xm, exponent);
+                final double sf = (nthHarmonic - head) / nthHarmonic;
+                if (head <= 0.5 * nthHarmonic) {
+                    // Exactly survivalProbability(xm)
+                    belowP = sf <= p;
+                } else if (sf > p + tolerance) {
+                    belowP = false;
+                } else if (sf < p - tolerance) {
+                    belowP = true;
+                } else {
+                    belowP = tailSurvivalProbability(xm) <= p;
+                }
+            } else {
+                belowP = survivalProbability(xm) <= p;
+            }
+
+            if (belowP) {
+                upper = xm;
+            } else {
+                lower = xm;
+            }
+        }
+        return upper;
     }
 
     /**
@@ -184,7 +285,7 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
         final double s = getExponent();
 
         final double Hs1 = generalizedHarmonic(N, s - 1);
-        final double Hs = generalizedHarmonic(N, s);
+        final double Hs = nthHarmonic;
 
         return Hs1 / Hs;
     }
@@ -219,7 +320,7 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
 
         final double Hs2 = generalizedHarmonic(N, s - 2);
         final double Hs1 = generalizedHarmonic(N, s - 1);
-        final double Hs = generalizedHarmonic(N, s);
+        final double Hs = nthHarmonic;
 
         return (Hs2 / Hs) - ((Hs1 * Hs1) / (Hs * Hs));
     }
@@ -236,6 +337,24 @@ public class ZipfDistribution extends AbstractIntegerDistribution {
     private double generalizedHarmonic(final int n, final double m) {
         double value = 0;
         for (int k = n; k > 0; --k) {
+            value += 1.0 / Math.pow(k, m);
+        }
+        return value;
+    }
+
+    /**
+     * Calculates the partial sum {@code sum(1 / k^m, k = from..to)} of the
+     * generalized harmonic series, adding the terms from {@code to} down to
+     * {@code from} (smallest first for {@code m > 0}).
+     *
+     * @param from first term of the sum (at least 1)
+     * @param to last term of the sum
+     * @param m Exponent
+     * @return the partial sum
+     */
+    private static double generalizedHarmonic(final int from, final int to, final double m) {
+        double value = 0;
+        for (int k = to; k >= from; --k) {
             value += 1.0 / Math.pow(k, m);
         }
         return value;

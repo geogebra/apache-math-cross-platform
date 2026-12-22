@@ -259,7 +259,6 @@ public class Variance extends AbstractStorelessUnivariateStatistic implements Se
         double var = Double.NaN;
 
         if (test(values, begin, length)) {
-            clear();
             if (length == 1) {
                 var = 0.0;
             } else if (length > 1) {
@@ -319,7 +318,6 @@ public class Variance extends AbstractStorelessUnivariateStatistic implements Se
         double var = Double.NaN;
 
         if (test(values, weights,begin, length)) {
-            clear();
             if (length == 1) {
                 var = 0.0;
             } else if (length > 1) {

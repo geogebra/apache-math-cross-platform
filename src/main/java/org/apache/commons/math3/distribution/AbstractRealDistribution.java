@@ -19,6 +19,7 @@ package org.apache.commons.math3.distribution;
 import java.io.Serializable;
 
 import org.apache.commons.math3.analysis.UnivariateFunction;
+import org.apache.commons.math3.analysis.solvers.BrentSolver;
 import org.apache.commons.math3.analysis.solvers.UnivariateSolverUtils;
 import org.apache.commons.math3.exception.NotStrictlyPositiveException;
 import org.apache.commons.math3.exception.NumberIsTooLargeException;
@@ -39,6 +40,18 @@ implements RealDistribution, Serializable {
     public static final double SOLVER_DEFAULT_ABSOLUTE_ACCURACY = 1e-6;
     /** Serializable version identifier */
     private static final long serialVersionUID = -38038050983108802L;
+    /**
+     * Solver relative accuracy for the inverse survival computation
+     * (the default relative accuracy of the fork's solvers).
+     */
+    private static final double SOLVER_RELATIVE_ACCURACY = 1e-14;
+    /**
+     * Solver function value accuracy for the inverse survival computation.
+     * As in Commons Statistics it is set to the smallest positive value, so the
+     * search is not cut short where the survival function is below the
+     * solvers' default function value accuracy of 1e-15.
+     */
+    private static final double SOLVER_FUNCTION_VALUE_ACCURACY = Double.MIN_VALUE;
      /**
       * RandomData instance used to generate samples from the distribution.
       * @deprecated As of 3.1, to be removed in 4.0. Please use the
@@ -216,6 +229,152 @@ implements RealDistribution, Serializable {
                     while (upperBound - lowerBound > dx) {
                         final double midPoint = 0.5 * (lowerBound + upperBound);
                         if (cumulativeProbability(midPoint) < px) {
+                            lowerBound = midPoint;
+                        } else {
+                            upperBound = midPoint;
+                        }
+                    }
+                    return upperBound;
+                }
+            }
+        }
+        return x;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * The default implementation returns {@code 1 - cumulativeProbability(x)},
+     * which loses all accuracy where {@code cumulativeProbability(x)} is close
+     * to 1. Subclasses override it where the survival function can be
+     * computed directly.
+     *
+     * @since 3.6.5
+     */
+    public double survivalProbability(double x) {
+        return 1.0 - cumulativeProbability(x);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * The default implementation returns
+     * <ul>
+     * <li>{@link #getSupportUpperBound()} for {@code p = 0},</li>
+     * <li>{@link #getSupportLowerBound()} for {@code p = 1}, and for any
+     * {@code p >= survivalProbability(getSupportLowerBound())} if that bound is
+     * finite (an atom at the lower bound),</li>
+     * <li>otherwise the root of {@code survivalProbability(x) - p}, found with
+     * the bracketing of {@link #inverseCumulativeProbability(double)} and a
+     * Brent solver with absolute accuracy {@link #getSolverAbsoluteAccuracy()}.</li>
+     * </ul>
+     * The root search works on the survival function, so it is accurate for
+     * small {@code p} provided {@link #survivalProbability(double)} is.
+     * <p>
+     * Ported from {@code AbstractContinuousDistribution} of Apache Commons
+     * Statistics.
+     *
+     * @since 3.6.5
+     */
+    public double inverseSurvivalProbability(final double p) throws OutOfRangeException {
+        // The bracketing below mirrors inverseCumulativeProbability, with the
+        // cumulative probability 1 - p only used to place the bracket; the
+        // root function itself uses p, so small p keep their precision.
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+
+        double lowerBound = getSupportLowerBound();
+        if (p == 1.0) {
+            return lowerBound;
+        }
+
+        double upperBound = getSupportUpperBound();
+        if (p == 0.0) {
+            return upperBound;
+        }
+
+        // An atom at a finite support lower bound: the result is the smallest x
+        // with survivalProbability(x) <= p, and below the lower bound the
+        // survival probability is 1 > p. Without this the bracket below would
+        // not contain a sign change.
+        if (lowerBound != Double.NEGATIVE_INFINITY && survivalProbability(lowerBound) <= p) {
+            return lowerBound;
+        }
+
+        final double cp = 1.0 - p;
+        final double mu = getNumericalMean();
+        final double sig = Math.sqrt(getNumericalVariance());
+        final boolean chebyshevApplies = !(Double.isInfinite(mu) || Double.isNaN(mu) ||
+                                           Double.isInfinite(sig) || Double.isNaN(sig)) &&
+                                         sig > 0;
+
+        if (lowerBound == Double.NEGATIVE_INFINITY) {
+            lowerBound = chebyshevApplies ?
+                         mu - sig * Math.sqrt(p / cp) :
+                         Double.NEGATIVE_INFINITY;
+            if (lowerBound == Double.NEGATIVE_INFINITY) {
+                lowerBound = Math.min(-1.0, upperBound);
+                while (survivalProbability(lowerBound) < p) {
+                    lowerBound *= 2.0;
+                }
+                lowerBound = Math.max(lowerBound, -Double.MAX_VALUE);
+            }
+        }
+
+        if (upperBound == Double.POSITIVE_INFINITY) {
+            upperBound = chebyshevApplies ?
+                         mu + sig * Math.sqrt(cp / p) :
+                         Double.POSITIVE_INFINITY;
+            if (upperBound == Double.POSITIVE_INFINITY) {
+                upperBound = Math.max(1.0, lowerBound);
+                while (survivalProbability(upperBound) >= p) {
+                    upperBound *= 2.0;
+                }
+                upperBound = Math.min(upperBound, Double.MAX_VALUE);
+            }
+        }
+
+        // The finite bracket may truncate an infinite support: the target
+        // can then lie outside [lowerBound, upperBound].
+        if (upperBound == Double.MAX_VALUE && survivalProbability(upperBound) > p) {
+            return getSupportUpperBound();
+        }
+        if (lowerBound == -Double.MAX_VALUE && survivalProbability(lowerBound) < p) {
+            return getSupportLowerBound();
+        }
+
+        // The root of survivalProbability(x) - p is searched in the relative
+        // form survivalProbability(x) / p - 1: the fork's BrentSolver checks
+        // the bracket with products of function values, which underflow to
+        // zero for tiny p (e.g. 1e-200 * -1e-300). The quotient is capped to
+        // stay finite for subnormal p.
+        final UnivariateFunction toSolve = new UnivariateFunction() {
+            /** {@inheritDoc} */
+            public double value(final double x) {
+                return Math.min(survivalProbability(x) / p, Double.MAX_VALUE) - 1;
+            }
+        };
+
+        // Unlike UnivariateSolverUtils.solve, use a function value accuracy
+        // that does not stop the search early when p is tiny.
+        final BrentSolver solver = new BrentSolver(SOLVER_RELATIVE_ACCURACY,
+                                                   getSolverAbsoluteAccuracy(),
+                                                   SOLVER_FUNCTION_VALUE_ACCURACY);
+        // The start value 0.5 * lowerBound + 0.5 * upperBound cannot overflow.
+        double x = solver.solve(Integer.MAX_VALUE, toSolve, lowerBound, upperBound,
+                                0.5 * lowerBound + 0.5 * upperBound);
+
+        if (!isSupportConnected()) {
+            /* Test for plateau. */
+            final double dx = getSolverAbsoluteAccuracy();
+            if (x - dx >= getSupportLowerBound()) {
+                double px = survivalProbability(x);
+                if (survivalProbability(x - dx) == px) {
+                    upperBound = x;
+                    while (upperBound - lowerBound > dx) {
+                        final double midPoint = 0.5 * (lowerBound + upperBound);
+                        if (survivalProbability(midPoint) > px) {
                             lowerBound = midPoint;
                         } else {
                             upperBound = midPoint;

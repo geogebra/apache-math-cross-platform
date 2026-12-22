@@ -100,7 +100,7 @@ public class RRQRDecomposition extends QRDecomposition {
         int l2NormSquaredMaxIndex = minor;
         for (int i = minor; i < qrt.length; i++) {
             double l2NormSquared = 0;
-            for (int j = 0; j < qrt[i].length; j++) {
+            for (int j = minor; j < qrt[i].length; j++) {
                 l2NormSquared += qrt[i][j] * qrt[i][j];
             }
             if (l2NormSquared > l2NormSquaredMax) {

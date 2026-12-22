@@ -99,19 +99,20 @@ public class SimpsonIntegrator extends BaseAbstractUnivariateIntegrator {
     protected double doIntegrate()
         throws TooManyEvaluationsException, MaxCountExceededException {
 
-        TrapezoidIntegrator qtrap = new TrapezoidIntegrator();
-        if (getMinimalIterationCount() == 1) {
-            return (4 * qtrap.stage(this, 1) - qtrap.stage(this, 0)) / 3.0;
-        }
-
         // Simpson's rule requires at least two trapezoid stages.
-        double olds = 0;
-        double oldt = qtrap.stage(this, 0);
+        // So we set the first sum using two trapezoid stages.
+        final TrapezoidIntegrator qtrap = new TrapezoidIntegrator();
+
+        final double s0 = qtrap.stage(this, 0);
+        double oldt = qtrap.stage(this, 1);
+        double olds = (4 * oldt - s0) / 3.0;
         while (true) {
-            final double t = qtrap.stage(this, getIterations());
+            // The first iteration is the first refinement of the sum.
             incrementCount();
+            final int i = getIterations();
+            final double t = qtrap.stage(this, i + 1); // 1-stage ahead of the iteration
             final double s = (4 * t - oldt) / 3.0;
-            if (getIterations() >= getMinimalIterationCount()) {
+            if (i >= getMinimalIterationCount()) {
                 final double delta = Math.abs(s - olds);
                 final double rLimit =
                     getRelativeAccuracy() * (Math.abs(olds) + Math.abs(s)) * 0.5;

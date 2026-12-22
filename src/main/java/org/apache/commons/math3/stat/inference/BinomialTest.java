@@ -23,6 +23,7 @@ import org.apache.commons.math3.exception.NotPositiveException;
 import org.apache.commons.math3.exception.NullArgumentException;
 import org.apache.commons.math3.exception.OutOfRangeException;
 import org.apache.commons.math3.exception.util.LocalizedFormats;
+import org.apache.commons.math3.util.FastMath;
 
 /**
  * Implements binomial test statistics.
@@ -139,7 +140,7 @@ public class BinomialTest {
         final BinomialDistribution distribution = new BinomialDistribution(null, numberOfTrials, probability);
         switch (alternativeHypothesis) {
         case GREATER_THAN:
-            return 1 - distribution.cumulativeProbability(numberOfSuccesses - 1);
+            return distribution.survivalProbability(numberOfSuccesses - 1);
         case LESS_THAN:
             return distribution.cumulativeProbability(numberOfSuccesses);
         case TWO_SIDED:
@@ -152,7 +153,13 @@ public class BinomialTest {
                 double pHigh = distribution.probability(criticalValueHigh);
 
                 if (pLow == pHigh) {
-                    pTotal += 2 * pLow;
+                    if (criticalValueLow == criticalValueHigh) {
+                        pTotal += pLow;
+                    } else if (pLow > 0) {
+                        // round down to keep the total from exceeding 1 (MATH-1644);
+                        // both tails being 0 must not contribute a negative amount
+                        pTotal += 2 * FastMath.nextAfter(pLow, Double.NEGATIVE_INFINITY);
+                    }
                     criticalValueLow++;
                     criticalValueHigh--;
                 } else if (pLow < pHigh) {

@@ -22,6 +22,7 @@ import org.apache.commons.math3.random.RandomGenerator;
 import org.apache.commons.math3.random.Well19937c;
 import org.apache.commons.math3.special.Beta;
 import org.apache.commons.math3.special.Gamma;
+import org.apache.commons.math3.util.Precision;
 
 /**
  * Implementation of Student's t-distribution.
@@ -170,6 +171,38 @@ public class TDistribution extends AbstractRealDistribution {
         }
 
         return ret;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Uses the symmetry {@code P(X > x) = P(X <= -x)}: the upper tail is the
+     * directly computed lower tail of the cdf. Ported from Commons Statistics.
+     * Where {@code x * x} overflows, the argument {@code v / (v + x^2)} of the
+     * regularized beta function is computed from {@code w = (v / x) / x} as
+     * {@code w / (1 + w)}, and if {@code w} is not a normal double, from the
+     * leading term {@code w^(v/2) / ((v/2) B(v/2, 1/2))} with
+     * {@code log(w) = log(v) - 2 log(x)} (its relative error is of order
+     * {@code w}). The inverse is the root search of
+     * {@link AbstractRealDistribution} on this survival function; Statistics
+     * uses {@code -inverseCumulativeProbability(p)}, which in this fork is not
+     * accurate for small {@code p}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        if (x > 0 && x < Double.POSITIVE_INFINITY && x * x == Double.POSITIVE_INFINITY) {
+            final double v = degreesOfFreedom;
+            final double a = 0.5 * v;
+            final double w = (v / x) / x;
+            if (w >= Precision.SAFE_MIN) {
+                return 0.5 * Beta.regularizedBeta(w / (1 + w), a, 0.5);
+            }
+            return 0.5 * Math.exp(a * (Math.log(v) - 2 * Math.log(x)) -
+                                  Math.log(a) - Beta.logBeta(a, 0.5));
+        }
+        return cumulativeProbability(-x);
     }
 
     /** {@inheritDoc} */

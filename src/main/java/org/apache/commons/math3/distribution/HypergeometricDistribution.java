@@ -227,6 +227,36 @@ public class HypergeometricDistribution extends AbstractIntegerDistribution {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * For {@code x} at or above the mode {@code floor((n + 1) (m + 1) / (N + 2))}
+     * this sums the probability masses of the upper tail directly, from the
+     * support upper bound down to {@code x + 1}, i.e.
+     * {@code upperCumulativeProbability(x + 1)}, without forming
+     * {@code 1 - cdf}. Below the mode, where the survival probability is
+     * about 1/2 or more, it returns {@code 1 - cumulativeProbability(x)},
+     * which sums from the support lower bound up to {@code x}. The cost is
+     * therefore proportional to the distance of {@code x} from the bound on
+     * its side of the mode. Commons Statistics switches between the two sums
+     * in the same way, at the point whose cdf is closest to 1/2.
+     */
+    @Override
+    public double survivalProbability(int x) {
+        if (x < getSupportLowerBound()) {
+            return 1.0;
+        } else if (x >= getSupportUpperBound()) {
+            return 0.0;
+        }
+        final int mode = (int) Math.floor((sampleSize + 1.0) * (numberOfSuccesses + 1.0) /
+                                          (populationSize + 2.0));
+        if (x < mode) {
+            return 1.0 - cumulativeProbability(x);
+        }
+        // P(X > x) = P(X >= x + 1); x + 1 cannot overflow as x < upper bound
+        return upperCumulativeProbability(x + 1);
+    }
+
+    /**
      * For this distribution, {@code X}, this method returns {@code P(X >= x)}.
      *
      * @param x Value at which the CDF is evaluated.

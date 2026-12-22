@@ -17,10 +17,12 @@
 package org.apache.commons.math3.distribution;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.TreeMap;
 
 import org.apache.commons.math3.exception.DimensionMismatchException;
 import org.apache.commons.math3.exception.MathArithmeticException;
@@ -31,6 +33,7 @@ import org.apache.commons.math3.exception.OutOfRangeException;
 import org.apache.commons.math3.random.RandomGenerator;
 import org.apache.commons.math3.random.Well19937c;
 import org.apache.commons.math3.util.Pair;
+import org.apache.commons.math3.util.Precision;
 
 /**
  * <p>Implementation of a real-valued {@link EnumeratedDistribution}.
@@ -99,8 +102,14 @@ public class EnumeratedRealDistribution extends AbstractRealDistribution {
                NotFiniteNumberException, NotANumberException {
         super(rng);
 
-        innerDistribution = new EnumeratedDistribution<Double>(
-                rng, createDistribution(singletons, probabilities));
+        final List<Pair<Double, Double>> samples = createDistribution(singletons, probabilities);
+        Collections.sort(samples, new Comparator<Pair<Double, Double>>() {
+            /** {@inheritDoc} */
+            public int compare(Pair<Double, Double> a, Pair<Double, Double> b) {
+                return Double.compare(a.getKey(), b.getKey());
+            }
+        });
+        innerDistribution = new EnumeratedDistribution<Double>(rng, samples);
     }
 
     /**
@@ -113,7 +122,7 @@ public class EnumeratedRealDistribution extends AbstractRealDistribution {
      */
     public EnumeratedRealDistribution(final RandomGenerator rng, final double[] data) {
         super(rng);
-        final Map<Double, Integer> dataMap = new HashMap<Double, Integer>();
+        final Map<Double, Integer> dataMap = new TreeMap<Double, Integer>();
         for (double value : data) {
             Integer count = dataMap.get(value);
             if (count == null) {
@@ -227,6 +236,103 @@ public class EnumeratedRealDistribution extends AbstractRealDistribution {
         }
 
         return x;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Sums the probabilities of the singletons above {@code x}, so small
+     * upper-tail probabilities are not lost to {@code 1 - cumulativeProbability(x)}.
+     * The sum runs from the largest singleton down with compensated
+     * (Neumaier) summation and is divided by the compensated sum of all
+     * probabilities: the probabilities are normalized with a rounded sum, so
+     * they add up to 1 only within about {@code n} ulps, and the ratio removes
+     * that common scale error. This is the tail used by
+     * {@link #inverseSurvivalProbability(double)}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(final double x) {
+        // The constructors keep the singletons in increasing order: from the
+        // end of the list the masses come in the order of inverseSurvivalProbability.
+        final List<Pair<Double, Double>> pmf = innerDistribution.getPmf();
+        final double[] tail = new double[2];
+        final double[] total = new double[2];
+        for (int i = pmf.size() - 1; i >= 0; i--) {
+            final Pair<Double, Double> sample = pmf.get(i);
+            final double mass = sample.getValue();
+            if (sample.getKey() > x) {
+                add(tail, mass);
+            }
+            add(total, mass);
+        }
+        return (tail[0] + tail[1]) / (total[0] + total[1]);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Returns the smallest singleton {@code x} of positive probability with
+     * {@code survivalProbability(x) <= p}, where a survival probability above
+     * {@code p} by no more than {@code 8 * 2^-53} relative counts as equal to
+     * {@code p}: probabilities such as {@code 1 / n} and {@code p = k / n}
+     * are rounded to doubles, so a tail that equals {@code p} mathematically
+     * can be computed an ulp or two above it. Unlike
+     * {@link #inverseCumulativeProbability(double)} this does not depend on
+     * the order of the singletons. The tails are accumulated in one pass from
+     * the largest singleton down, as in {@link #survivalProbability(double)}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(final double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+
+        final List<Pair<Double, Double>> pmf = innerDistribution.getPmf();
+        final double[] total = new double[2];
+        for (int i = pmf.size() - 1; i >= 0; i--) {
+            add(total, pmf.get(i).getValue());
+        }
+        final double sum = total[0] + total[1];
+        final double limit = p + 8 * Precision.EPSILON * p;
+
+        // The constructors keep the singletons in increasing order: equal
+        // singletons are adjacent, and the tail above a singleton is the sum
+        // of the masses after it.
+        final double[] tail = new double[2];
+        double x = Double.POSITIVE_INFINITY;
+        int i = pmf.size() - 1;
+        while (i >= 0 && (tail[0] + tail[1]) / sum <= limit) {
+            final double key = pmf.get(i).getKey();
+            boolean positive = false;
+            do {
+                final double mass = pmf.get(i).getValue();
+                positive |= mass > 0;
+                add(tail, mass);
+                i--;
+            } while (i >= 0 && pmf.get(i).getKey() == key);
+            if (positive) {
+                x = key;
+            }
+        }
+
+        return x;
+    }
+
+    /**
+     * Adds a non-negative term to a compensated (Neumaier) sum of
+     * non-negative terms.
+     *
+     * @param sum running sum in {@code sum[0]} and its compensation in {@code sum[1]}
+     * @param term non-negative term
+     */
+    private static void add(final double[] sum, final double term) {
+        final double t = sum[0] + term;
+        sum[1] += sum[0] >= term ? (sum[0] - t) + term : (term - t) + sum[0];
+        sum[0] = t;
     }
 
     /**

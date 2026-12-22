@@ -64,6 +64,20 @@ public class ConstantRealDistribution extends AbstractRealDistribution {
 
     /**
      * {@inheritDoc}
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(final double p)
+            throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+        return value;
+    }
+
+    /**
+     * {@inheritDoc}
      */
     public double getNumericalMean() {
         return value;

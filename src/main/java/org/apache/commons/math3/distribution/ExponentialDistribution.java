@@ -231,6 +231,39 @@ public class ExponentialDistribution extends AbstractRealDistribution {
     /**
      * {@inheritDoc}
      *
+     * Computed as {@code exp(-x / mean)}. Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        if (x <= 0.0) {
+            return 1.0;
+        }
+        return Math.exp(-x / mean);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code -mean * log(p)}. Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0.0, 1.0);
+        } else if (p == 0.0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        // Subtract from zero to prevent returning -0.0 for p = 1
+        return 0 - mean * Math.log(p);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
      * <p><strong>Algorithm Description</strong>: this implementation uses the
      * <a href="http://www.jesus.ox.ac.uk/~clifford/a5/chap1/node5.html">
      * Inversion Method</a> to generate exponentially distributed random values

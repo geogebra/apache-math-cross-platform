@@ -19,6 +19,7 @@ package org.apache.commons.math3.distribution;
 
 import org.apache.commons.math3.exception.NotStrictlyPositiveException;
 import org.apache.commons.math3.exception.NumberIsTooLargeException;
+import org.apache.commons.math3.exception.OutOfRangeException;
 import org.apache.commons.math3.exception.util.LocalizedFormats;
 import org.apache.commons.math3.random.RandomGenerator;
 import org.apache.commons.math3.random.Well19937c;
@@ -239,7 +240,8 @@ public class LogNormalDistribution extends AbstractRealDistribution {
      * <li>{@code 1} if {@code ln(x) - m >= 0} and {@code ln(x) - m > 40 * s},
      * as in these cases the actual value is within {@code Double.MIN_VALUE} of
      * 1,</li>
-     * <li>{@code 0.5 + 0.5 * erf((ln(x) - m) / (s * sqrt(2))} otherwise.</li>
+     * <li>{@code 0.5 * erfc(-(ln(x) - m) / (s * sqrt(2)))} otherwise; this keeps
+     * the relative accuracy in the lower tail.</li>
      * </ul>
      */
     public double cumulativeProbability(double x)  {
@@ -250,7 +252,59 @@ public class LogNormalDistribution extends AbstractRealDistribution {
         if (Math.abs(dev) > 40 * shape) {
             return dev < 0 ? 0.0d : 1.0d;
         }
-        return 0.5 + 0.5 * Erf.erf(dev / (shape * SQRT2));
+        return 0.5 * Erf.erfc(-dev / (shape * SQRT2));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code exp(m - s * z)} with {@code z} the standard normal
+     * quantile of upper-tail probability {@code p}, which stays accurate for
+     * small {@code p}.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseCumulativeProbability(final double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+        return Math.exp(scale - shape * NormalDistribution.standardInverseSurvivalProbability(p));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code 0.5 * erfc((ln(x) - m) / (s * sqrt(2)))}, which keeps
+     * its relative accuracy in the upper tail; 1 is returned for {@code x <= 0}.
+     * Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        if (x <= 0) {
+            return 1;
+        }
+        final double dev = Math.log(x) - scale;
+        return 0.5 * Erf.erfc(dev / (shape * SQRT2));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code exp(m + s * z)} with {@code z} the standard normal
+     * quantile of upper-tail probability {@code p}, which stays accurate for
+     * small {@code p}. Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(final double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+        return Math.exp(scale + shape * NormalDistribution.standardInverseSurvivalProbability(p));
     }
 
     /**

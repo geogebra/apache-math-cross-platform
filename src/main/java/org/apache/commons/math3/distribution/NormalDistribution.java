@@ -41,6 +41,12 @@ public class NormalDistribution extends AbstractRealDistribution {
     private static final long serialVersionUID = 8589540077390120676L;
     /** &radic;(2) */
     private static final double SQRT2 = Math.sqrt(2.0);
+    /** log(2 pi). */
+    private static final double LOG_2PI = Math.log(2 * Math.PI);
+    /** 0.5 * log(2 pi). */
+    private static final double HALF_LOG_2PI = 0.5 * LOG_2PI;
+    /** Survival probabilities below this are inverted by Newton's method. */
+    private static final double SMALL_SURVIVAL_PROBABILITY = 1e-3;
     /** Mean of this distribution. */
     private final double mean;
     /** Standard deviation of this distribution. */
@@ -193,7 +199,13 @@ public class NormalDistribution extends AbstractRealDistribution {
         return 0.5 * Erf.erfc(-dev / (standardDeviation * SQRT2));
     }
 
-    /** {@inheritDoc}
+    /**
+     * {@inheritDoc}
+     *
+     * Computed by symmetry from the inverse survival function, which keeps
+     * small {@code p} accurate; see
+     * {@link #standardInverseSurvivalProbability(double)}.
+     *
      * @since 3.2
      */
     @Override
@@ -201,7 +213,84 @@ public class NormalDistribution extends AbstractRealDistribution {
         if (p < 0.0 || p > 1.0) {
             throw new OutOfRangeException(p, 0, 1);
         }
-        return mean + standardDeviation * SQRT2 * Erf.erfInv(2 * p - 1);
+        return mean - standardDeviation * standardInverseSurvivalProbability(p);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Computed as {@code 0.5 * erfc((x - mean) / (sd * sqrt(2)))}, which keeps
+     * its relative accuracy in the upper tail. If {@code x} is more than 40
+     * standard deviations from the mean, 0 or 1 is returned.
+     * Ported from Commons Statistics.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double survivalProbability(double x) {
+        final double dev = x - mean;
+        if (Math.abs(dev) > 40 * standardDeviation) {
+            return dev > 0 ? 0.0d : 1.0d;
+        }
+        return 0.5 * Erf.erfc(dev / (standardDeviation * SQRT2));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * Ported from Commons Statistics ({@code mean + sd * sqrt(2) * erfcInv(2 p)});
+     * see {@link #standardInverseSurvivalProbability(double)} for how small
+     * {@code p} are kept accurate.
+     *
+     * @since 3.6.5
+     */
+    @Override
+    public double inverseSurvivalProbability(final double p) throws OutOfRangeException {
+        if (p < 0.0 || p > 1.0) {
+            throw new OutOfRangeException(p, 0, 1);
+        }
+        return mean + standardDeviation * standardInverseSurvivalProbability(p);
+    }
+
+    /**
+     * Inverse survival function of the standard normal distribution: the
+     * {@code z} with {@code 0.5 * erfc(z / sqrt(2)) = p}.
+     * <p>
+     * {@code sqrt(2) * Erf.erfcInv(2 p)} is accurate for {@code p >= 1e-3}, but
+     * {@code Erf.erfcInv} evaluates {@code erfInv(1 - 2 p)}, which loses the
+     * digits of small {@code p} (relative error 2e-9 at {@code p = 1e-10}) and
+     * overflows to infinity below about {@code 1e-17}. Smaller {@code p} are
+     * therefore found by Newton's method on {@code log(sf(z)) - log(p)}, using
+     * the accurate {@code erfc}, from the asymptotic start
+     * {@code z^2 = t - log(t) - log(2 pi)} with {@code t = -2 log(p)}. As
+     * {@code log(sf)} is concave the iteration converges monotonically after
+     * the first step, in 3 to 4 steps.
+     *
+     * @param p survival probability in {@code [0, 1]}
+     * @return the standard normal quantile with upper-tail probability {@code p}
+     */
+    static double standardInverseSurvivalProbability(final double p) {
+        if (!(p < SMALL_SURVIVAL_PROBABILITY) || p == 0) {
+            return SQRT2 * Erf.erfcInv(2 * p);
+        }
+        final double logP = Math.log(p);
+        final double t = -2 * logP;
+        double z = Math.sqrt(t - Math.log(t) - LOG_2PI);
+        for (int i = 0; i < 20; i++) {
+            final double sf = 0.5 * Erf.erfc(z / SQRT2);
+            if (!(sf > 0)) {
+                // sf underflows: only possible for subnormal p.
+                break;
+            }
+            final double logSf = Math.log(sf);
+            // (log(sf) - log(p)) / (pdf / sf), with pdf / sf evaluated in logs
+            final double dz = (logSf - logP) * Math.exp(logSf + 0.5 * z * z + HALF_LOG_2PI);
+            z += dz;
+            if (Math.abs(dz) <= 1e-15 * z) {
+                break;
+            }
+        }
+        return z;
     }
 
     /**

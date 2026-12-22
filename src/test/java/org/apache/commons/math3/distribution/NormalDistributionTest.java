@@ -290,4 +290,30 @@ public class NormalDistributionTest extends RealDistributionAbstractTest {
         SurvivalTestUtils.assertRoundTrip(dist, new double[] {-3, 0, 2.1, 5, 10, 20, 30, 50},
                                           1e-14, 1e-12);
     }
+
+    /**
+     * Quantiles computed with mpmath at 50 digits as the root of
+     * 0.5 * erfc(-z / sqrt(2)) = p for the exact double p.
+     */
+    @Test
+    public void testInverseCumulativeProbabilityLowerTail() {
+        final NormalDistribution std = new NormalDistribution(0, 1);
+        final NormalDistribution dist = new NormalDistribution(2.1, 1.4);
+        final double[] p = {1e-300, 1e-100, 1e-20, 1e-10, 1e-4, 0.1, 0.9};
+        final double[] z = {-37.047096299361199237, -21.273453560965324294,
+                            -9.2623400897984075796, -6.3613409024040561991,
+                            -3.7190164854556805523, -1.2815515655446004353,
+                            1.2815515655446005935};
+        final double[] x = {-49.765934819105675552, -27.682834985351452034,
+                            -10.8672761257177697, -6.8058772633656780249,
+                            -3.1066230796379523541, 0.30582780823755959317,
+                            3.8941721917624408059};
+        for (int i = 0; i < p.length; i++) {
+            SurvivalTestUtils.assertRelative("p=" + p[i], z[i], std.inverseCumulativeProbability(p[i]), 1e-15);
+            SurvivalTestUtils.assertRelative("p=" + p[i], x[i], dist.inverseCumulativeProbability(p[i]), 2e-15);
+        }
+        Assert.assertEquals(0, std.inverseCumulativeProbability(0.5), 0);
+        Assert.assertEquals(Double.NEGATIVE_INFINITY, dist.inverseCumulativeProbability(0), 0);
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseCumulativeProbability(1), 0);
+    }
 }

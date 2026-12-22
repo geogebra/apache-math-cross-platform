@@ -287,4 +287,39 @@ public class LogNormalDistributionTest extends RealDistributionAbstractTest {
         Assert.assertEquals(0, dist.inverseSurvivalProbability(1), 0);
         SurvivalTestUtils.assertRoundTrip(dist, new double[] {1, 5, 100, 1e5, 1e10}, 1e-13, 0);
     }
+
+    /**
+     * Values computed with mpmath at 50 digits as
+     * 0.5 * erfc((0.3 - log(x)) / (0.8 * sqrt(2))) at the exact double arguments.
+     */
+    @Test
+    public void testCumulativeProbabilityLowerTail() {
+        final LogNormalDistribution dist = new LogNormalDistribution(0.3, 0.8);
+        final double[] x = {1e-10, 1e-5, 0.01, 0.5, 1, 5};
+        final double[] cdf = {3.3740886152168569559e-187, 1.2106585723027205177e-49,
+                              4.3537367044280496321e-10, 0.10722273723483376485,
+                              0.35383023332727621853, 0.94916359441259067468};
+        for (int i = 0; i < x.length; i++) {
+            SurvivalTestUtils.assertRelative("x=" + x[i], cdf[i], dist.cumulativeProbability(x[i]), 5e-13);
+        }
+    }
+
+    /**
+     * Quantiles computed with mpmath at 50 digits as
+     * exp(0.3 + 0.8 * z) with 0.5 * erfc(-z / sqrt(2)) = p.
+     */
+    @Test
+    public void testInverseCumulativeProbabilityLowerTail() {
+        final LogNormalDistribution dist = new LogNormalDistribution(0.3, 0.8);
+        final double[] p = {1e-300, 1e-100, 1e-20, 1e-10, 1e-4, 0.1, 0.3, 0.9};
+        final double[] x = {1.8147163407843276934e-13, 5.4844559229554919649e-8,
+                            0.00081699950266410142088, 0.0083201689162331264101,
+                            0.068892139826382710181, 0.4842077385668166712,
+                            0.88734589675679006603, 3.7630931008738345692};
+        for (int i = 0; i < p.length; i++) {
+            SurvivalTestUtils.assertRelative("p=" + p[i], x[i], dist.inverseCumulativeProbability(p[i]), 1e-14);
+        }
+        Assert.assertEquals(0, dist.inverseCumulativeProbability(0), 0);
+        Assert.assertEquals(Double.POSITIVE_INFINITY, dist.inverseCumulativeProbability(1), 0);
+    }
 }

@@ -199,7 +199,13 @@ public class NormalDistribution extends AbstractRealDistribution {
         return 0.5 * Erf.erfc(-dev / (standardDeviation * SQRT2));
     }
 
-    /** {@inheritDoc}
+    /**
+     * {@inheritDoc}
+     *
+     * Computed by symmetry from the inverse survival function, which keeps
+     * small {@code p} accurate; see
+     * {@link #standardInverseSurvivalProbability(double)}.
+     *
      * @since 3.2
      */
     @Override
@@ -207,7 +213,7 @@ public class NormalDistribution extends AbstractRealDistribution {
         if (p < 0.0 || p > 1.0) {
             throw new OutOfRangeException(p, 0, 1);
         }
-        return mean + standardDeviation * SQRT2 * Erf.erfInv(2 * p - 1);
+        return mean - standardDeviation * standardInverseSurvivalProbability(p);
     }
 
     /**
